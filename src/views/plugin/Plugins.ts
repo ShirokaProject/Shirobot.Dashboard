@@ -1,4 +1,5 @@
 import { offerRestartForStagedUpdate } from '../../features/hostPower/pendingRestart'
+import { useBackgroundRefresh } from '../../features/hostState/backgroundRefresh'
 import { computed, h, nextTick, onMounted, ref, watch } from 'vue'
 import { packageFileError, usePackageFileDrop } from '../../features/packages/fileDrop'
 import { useRoute, useRouter } from 'vue-router'
@@ -112,13 +113,16 @@ export function usePluginsPage() {
     }
   }
 
-  async function loadInstalledPlugins(preferredPluginId = selectedPlugin.value?.id) {
-    loadError.value = ''
+  async function loadInstalledPlugins(preferredPluginId = selectedPlugin.value?.id, background = false) {
+    if (!background) loadError.value = ''
     try {
       const plugins = await getInstalledPlugins()
       installedPlugins.value = plugins.map(plugin => ({ ...plugin }))
       selectedPlugin.value = installedPlugins.value.find(plugin => plugin.id === preferredPluginId) ?? installedPlugins.value[0] ?? null
+      loadError.value = ''
     } catch (error) {
+      // A failed background refresh keeps the list; the next one retries.
+      if (background) return
       installedPlugins.value = []
       selectedPlugin.value = null
       loadError.value = getApiErrorMessage(error, '插件列表加载失败')
@@ -365,6 +369,8 @@ export function usePluginsPage() {
   onMounted(() => {
     void loadInstalledPlugins()
   })
+
+  useBackgroundRefresh(() => loadInstalledPlugins(selectedPlugin.value?.id, true))
 
   watch(
     () => route.query.upload,

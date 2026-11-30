@@ -20,6 +20,7 @@ import type { Plugin } from '../../features/plugins/types'
 import { faceFor, greetingFor } from '../../features/overview/greeting'
 import { describeRunMode, isContainerRuntime } from '../../features/overview/runtime'
 import { getDashboardSession, getSessionModeLabel } from '../../auth/session'
+import { useBackgroundRefresh } from '../../features/hostState/backgroundRefresh'
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -321,6 +322,9 @@ export function useOverviewPage() {
   onBeforeUnmount(() => {
     if (clockTimer) clearInterval(clockTimer)
   })
+
+  // Load errors are shown per card and cleared by the next success, so the regular loaders serve here too.
+  useBackgroundRefresh(() => Promise.all([loadOverview(), loadAdapters(), loadPlugins()]))
 
   return {
     greeting,

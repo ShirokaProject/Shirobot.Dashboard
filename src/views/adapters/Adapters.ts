@@ -4,6 +4,7 @@ import { packageFileError, usePackageFileDrop } from '../../features/packages/fi
 import { ElMessageBox } from 'element-plus'
 import { ApiError, cancelAdapterUpload, confirmAdapterUpload, createAdapterInstance, deleteAdapter, deleteAdapterPackage, getAdapterPackages, runAdapterPackage, getAdapterStatus, getAdapters, getApiErrorMessage, reloadAdapterById, startAdapter, stopAdapterById, uploadAdapterPackage } from '../../api'
 import type { AdapterInstallPreview, AdapterStatus } from '../../api'
+import { useBackgroundRefresh } from '../../features/hostState/backgroundRefresh'
 
 export function useAdaptersPage() {
   const adapters = ref<AdapterStatus[]>([])
@@ -51,8 +52,8 @@ export function useAdaptersPage() {
   const selected = computed(() => adapters.value.find(adapter => adapter.id === selectedId.value) ?? null)
 
   function notify(text: string, type: 'success' | 'error' | 'warning' = 'success') { message.value = text; messageType.value = type }
-  async function loadAdapters() {
-    loading.value = true; error.value = ''
+  async function loadAdapters(background = false) {
+    if (!background) { loading.value = true; error.value = '' }
     try {
       let list = await getAdapters()
       try { packages.value = await getAdapterPackages(); packageControls.value = true } catch (cause) {
@@ -67,7 +68,11 @@ export function useAdaptersPage() {
       adapters.value = list
       // An empty selection means a package is selected in the hub; keep it rather than jumping to an instance.
       if (selectedId.value && !list.some(item => item.id === selectedId.value)) selectedId.value = ''
-    } catch (cause) { error.value = getApiErrorMessage(cause, '适配器列表加载失败。') } finally { loading.value = false }
+      error.value = ''
+    } catch (cause) {
+      // A failed background refresh keeps the list; the next one retries.
+      if (!background) error.value = getApiErrorMessage(cause, '适配器列表加载失败。')
+    } finally { if (!background) loading.value = false }
   }
   async function run(id: string, action: 'start' | 'stop' | 'reload' | 'delete') {
     if (!id || operation.value) return
@@ -176,5 +181,6 @@ export function useAdaptersPage() {
   }
   watch(installFile, () => { installPreview.value = null; installError.value = '' })
   onMounted(() => { void loadAdapters() })
+  useBackgroundRefresh(() => loadAdapters(true))
   return { packages, packageControls, runPackage, removePackage, instanceVisible, instanceId, instanceName, instanceError, openInstance, createInstance, adapters, selectedId, selected, loading, operation, error, message, messageType, installVisible, installFile, installPreview, installReplace, installError, installBusy, draggingAdapterFile, loadAdapters, run, submitInstall, confirmInstall, closeInstall }
 }

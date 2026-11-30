@@ -47,12 +47,23 @@ async function readResponseBody(response: Response) {
   return response.json()
 }
 
+// Requests that change the host and have not finished; background refreshes wait for them.
+let pendingHostChanges = 0
+
+/** Whether a request that changes the host is still running. */
+export function hasPendingHostChange() {
+  return pendingHostChanges > 0
+}
+
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
+  const method = init?.method?.toUpperCase() ?? 'GET'
+  const changesHost = method !== 'GET' && method !== 'HEAD'
+  if (changesHost) pendingHostChanges++
   try {
     return await performRequest<T>(path, init)
   } finally {
-    const method = init?.method?.toUpperCase() ?? 'GET'
-    if (typeof window !== 'undefined' && method !== 'GET' && method !== 'HEAD') {
+    if (changesHost) pendingHostChanges--
+    if (typeof window !== 'undefined' && changesHost) {
       window.dispatchEvent(new Event(HOST_STATE_CHANGED_EVENT))
     }
   }
