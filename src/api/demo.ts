@@ -221,7 +221,16 @@ const demoConfig: AppConfigResponse = {
     },
     { key: 'avalonia_theme', label: '宿主主题', type: 'string', description: 'Avalonia 宿主主题。', options: ['Light', 'Dark', 'Auto'], group_id: 'updates', group_label: '更新与主题', group_order: 20, order: 30 },
     { key: 'owner_list', label: 'Owner 列表', type: 'users', item_type: 'string', description: '所有者账号列表。', group_id: 'permissions', group_label: '权限', group_icon: 'shield', group_description: '定义供插件权限检查使用的账号列表。', group_order: 30, order: 10 },
-    { key: 'owner_notifications', label: '推送 Owner 通知', type: 'boolean', description: '私聊推送重要信息给 Owner：自动更新结果、更新失败、需要重启或手动操作等；待确认的更新可直接回复消息确认或取消。', group_id: 'permissions', group_label: '权限', group_order: 30, order: 15 },
+    { key: 'owner_notifications', label: '推送 Owner 通知', type: 'boolean', description: '私聊推送重要信息给 Owner：自动更新结果、更新失败、需要重启或手动操作、新设备登录等；待确认的更新可直接回复消息确认或取消。关闭后下面各项都不推送。', group_id: 'notifications', group_label: '通知', group_icon: 'notifications', group_description: '私聊推送给 Owner 的消息；Owner 需要在已启动的适配器实例上。', group_order: 28, order: 10 },
+    {
+      key: 'notifications', label: '通知类别', type: 'section', description: '按类别选择推送给 Owner 的通知。', group_id: 'notifications', group_label: '通知', group_order: 28, order: 20,
+      fields: [
+        { key: 'host_updates', label: '主程序更新', type: 'boolean', description: '发现主程序新版本、主程序自动更新的结果，以及更新后重启的情况。', order: 10 },
+        { key: 'plugin_updates', label: '插件更新', type: 'boolean', description: '发现插件新版本、插件自动更新的结果，以及需要重启才能完成的插件更新。', order: 20 },
+        { key: 'adapter_updates', label: '适配器更新', type: 'boolean', description: '适配器自动更新的结果，以及需要重启才能完成的适配器更新。', order: 30 },
+        { key: 'new_logins', label: '新设备登录', type: 'boolean', description: '从没登录过的设备（IP 与浏览器组合）用 API 密钥登录 Dashboard 或调用 API 时通知。', order: 40 }
+      ]
+    },
     { key: 'admin_list', label: 'Admin 列表', type: 'users', item_type: 'string', description: '管理员账号列表。', group_id: 'permissions', group_label: '权限', group_order: 30, order: 20 },
     {
       key: 'plugin_routes', label: '插件路由', type: 'section', group_id: 'permissions', group_label: '权限', group_order: 30,
@@ -238,6 +247,12 @@ const demoConfig: AppConfigResponse = {
         { key: 'enable', label: '启用 API', type: 'boolean', description: '允许 Dashboard 和外部工具访问主程序。', order: 10 },
         { key: 'listen_urls', label: '监听地址', type: 'array', item_type: 'string', description: 'API 服务监听的地址列表。', order: 20 },
         { key: 'public_base_url', label: '公开访问地址', type: 'string', description: '反向代理后的外部基础 URL。', order: 30 },
+        { key: 'ban_enabled', label: '错误密钥封禁', type: 'boolean', description: '同一 IP 多次使用错误的 API 密钥后暂时拒绝它的所有 API 请求，防止暴力猜测密钥；没带密钥的请求不计入。修改即时生效。', order: 40 },
+        { key: 'ban_max_failures', label: '封禁前允许错误次数', type: 'integer', description: '在统计时间内错误多少次后封禁。', min: 1, max: 1000, order: 41 },
+        { key: 'ban_find_minutes', label: '统计时间（分钟）', type: 'integer', description: '统计错误次数的时间窗口（分钟）。', min: 1, max: 1440, order: 42 },
+        { key: 'ban_minutes', label: '封禁时长（分钟）', type: 'integer', description: '封禁持续多久（分钟）。宿主重启后封禁解除；也可在控制台执行 api unban。', min: 1, max: 525600, order: 43 },
+        { key: 'ban_ignore', label: '不封禁的地址', type: 'array', item_type: 'string', description: '从不封禁的 IP 或网段（CIDR，例如 192.168.1.0/24）。', order: 44 },
+        { key: 'trusted_proxies', label: '可信反向代理', type: 'array', item_type: 'string', description: '请求来自这些地址时，按 X-Forwarded-For 识别真实客户端 IP。', order: 45 },
         {
           key: 'auth', label: '身份验证', type: 'section', fields: [
             { key: 'enable', label: '启用认证', type: 'boolean', description: '访问 API 时要求 Bearer 令牌。', order: 10 },
@@ -268,12 +283,19 @@ const demoConfig: AppConfigResponse = {
     avalonia_theme: 'Light',
     owner_list: ['milky-main:1034028486'],
     owner_notifications: true,
+    notifications: { host_updates: true, plugin_updates: true, adapter_updates: true, new_logins: true },
     admin_list: [],
     plugin_routes: { default: { mode: 'blacklist', groups: [] }, message_prefix: '' },
     api: {
       enable: true,
       listen_urls: ['http://localhost:8080'],
       public_base_url: '',
+      ban_enabled: true,
+      ban_max_failures: 5,
+      ban_find_minutes: 10,
+      ban_minutes: 30,
+      ban_ignore: ['127.0.0.1', '::1'],
+      trusted_proxies: ['127.0.0.1', '::1'],
       auth: { enable: true, key: 'xxx' }
     }
   }
@@ -386,7 +408,8 @@ const demoLogSources: LogSourceInfo[] = [
   { source: 'Plugin Loader', description: '插件加载器日志', plugin_name: 'Plugin Loader' },
   { source: 'OneBot v11', description: 'OneBot v11 适配器日志', plugin_name: 'OneBot v11' },
   { source: 'Schedule Plugin', description: 'Schedule 插件日志', plugin_name: 'Schedule Plugin' },
-  { source: 'AI Chat Plugin', description: 'AI Chat 插件日志', plugin_name: 'AI Chat Plugin' }
+  { source: 'AI Chat Plugin', description: 'AI Chat 插件日志', plugin_name: 'AI Chat Plugin' },
+  { source: 'login', description: 'API 密钥登录、错误和封禁记录', plugin_name: '登录' }
 ]
 
 const demoMarketplace: PluginMarketResponse = {
@@ -1040,6 +1063,9 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
   }
 
   if (method === 'GET' && pathname === '/api/v1/config') return clone(demoConfig) as T
+  if (method === 'POST' && pathname === '/api/v1/notifications/test') {
+    return { ok: true, sent: 1, failures: [], message: '演示：测试通知已发送给 1 位 Owner。' } as T
+  }
   if (method === 'PATCH' && pathname === '/api/v1/config') {
     const payload = JSON.parse(String(init?.body ?? '{}')) as { config?: AppConfigData }
     if (payload.config) mergeConfig(demoConfig.config, payload.config)

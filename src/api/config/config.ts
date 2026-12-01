@@ -24,3 +24,15 @@ export function updateAppConfig(config: AppConfigData) {
     body: JSON.stringify({ config })
   })
 }
+
+export interface TestNotificationResponse {
+  ok: boolean
+  sent: number
+  failures: string[]
+  message: string
+}
+
+/** Sends a test message to every owner, ignoring the notification switches. */
+export function sendTestNotification() {
+  return apiRequest<TestNotificationResponse>('/api/v1/notifications/test', { method: 'POST' })
+}

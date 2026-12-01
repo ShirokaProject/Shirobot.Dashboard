@@ -52,6 +52,16 @@
             <span>{{ loadWarning }}</span>
           </div>
         </div>
+        <div v-if="activeGroup === 'notifications' && !loading && !loadError" class="notice">
+          <MdIcon name="send" class="notice-icon" />
+          <div>
+            <strong>发送测试通知</strong>
+            <span>给所有 Owner 私聊发一条测试消息，不受下面的开关影响；检查 Owner 列表和适配器是否能送达。</span>
+          </div>
+          <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
+            <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
+          </button>
+        </div>
         <p v-if="loading" class="page-note">正在读取配置…</p>
         <div v-else-if="currentGroup" class="group-card">
           <ConfigFieldRow
@@ -75,7 +85,8 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MdIcon from '../../components/MdIcon.vue'
 import { DOCS_URL } from '../../features/docs'
-import type { PluginConfigValue } from '../../api'
+import { ref } from 'vue'
+import { getApiErrorMessage, sendTestNotification, type PluginConfigValue } from '../../api'
 import ConfigFieldRow from '../pluginConfig/components/ConfigFieldRow.vue'
 import { useConfigPage } from './Config'
 
@@ -95,6 +106,21 @@ const {
   setFieldValue,
   fieldValue
 } = useConfigPage()
+
+const testing = ref(false)
+
+async function sendTest() {
+  testing.value = true
+  try {
+    const result = await sendTestNotification()
+    if (result.ok && result.failures.length === 0) ElMessage.success(result.message)
+    else ElMessage.warning(result.failures.length ? `${result.message}\n${result.failures.join('\n')}` : result.message)
+  } catch (error) {
+    ElMessage.error(getApiErrorMessage(error, '发送测试通知失败'))
+  } finally {
+    testing.value = false
+  }
+}
 
 async function save() {
   if (await saveConfig()) ElMessage.success('配置已保存')
