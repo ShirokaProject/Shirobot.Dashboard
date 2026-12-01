@@ -409,7 +409,7 @@ const demoLogSources: LogSourceInfo[] = [
   { source: 'OneBot v11', description: 'OneBot v11 适配器日志', plugin_name: 'OneBot v11' },
   { source: 'Schedule Plugin', description: 'Schedule 插件日志', plugin_name: 'Schedule Plugin' },
   { source: 'AI Chat Plugin', description: 'AI Chat 插件日志', plugin_name: 'AI Chat Plugin' },
-  { source: 'login', description: 'API 密钥登录、错误和封禁记录', plugin_name: '登录' }
+  { source: 'login', description: '登录成功、密钥错误和封禁记录', plugin_name: 'API 登录', kind: 'login' }
 ]
 
 const demoMarketplace: PluginMarketResponse = {
@@ -622,7 +622,10 @@ const demoStreamLines: Array<Omit<LogEntry, 'time'>> = [
   { source: 'AI Chat Plugin', level: 'error', message: '缺少 API Key，请在插件配置中填写服务商凭据。' },
   { source: 'OneBot v11', level: 'log', message: '收到私聊消息 200000002: /help' },
   { source: 'Plugin Loader', level: 'info', message: '检查插件更新：2 个可更新。' },
-  { source: 'system', level: 'info', message: 'GC 完成，堆内存 32 MB。' }
+  { source: 'system', level: 'info', message: 'GC 完成，堆内存 32 MB。' },
+  { source: 'login', level: 'info', message: '登录成功：203.0.113.8，Chrome · macOS（新设备）' },
+  { source: 'login', level: 'warning', message: '密钥错误：198.51.100.23，curl' },
+  { source: 'login', level: 'error', message: '198.51.100.23 在 10 分钟内 5 次密钥错误，封禁 30 分钟' }
 ]
 
 function demoLogTime(offsetSeconds = 0) {

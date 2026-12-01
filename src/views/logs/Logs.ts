@@ -96,10 +96,11 @@ export function useLogsPage() {
 
   const runtimeLogs = ref<RuntimeLog[]>([])
   const logSources = ref<LogSourceInfo[]>([])
-  const adapterSources = computed(() => new Map(logSources.value
-    .filter(source => source.kind === 'adapter').map(source => [source.source, source])))
+  // Adapter and login sources show their display name on each row.
+  const namedSources = computed(() => new Map(logSources.value
+    .filter(source => source.kind === 'adapter' || source.kind === 'login').map(source => [source.source, source])))
   function sourceLabel(source: string) {
-    return source === 'system' ? 'System' : adapterSources.value.get(source)?.plugin_name || source
+    return source === 'system' ? 'System' : namedSources.value.get(source)?.plugin_name || source
   }
   const normalizedKeyword = computed(() => keyword.value.trim().toLowerCase())
   let stopStream: (() => void) | null = null
@@ -111,7 +112,7 @@ export function useLogsPage() {
   // Everything except the level filter, so the level counts describe what's on screen.
   const scopedLogs = computed(() => runtimeLogs.value.filter(log => {
     const matchSource = activeSource.value === 'ALL' || log.source === activeSource.value
-    const adapter = adapterSources.value.get(log.source)
+    const adapter = namedSources.value.get(log.source)
     const matchKeyword = !normalizedKeyword.value || [log.message, log.source, sourceLabel(log.source), adapter?.description ?? '']
       .some(value => value.toLowerCase().includes(normalizedKeyword.value))
     return matchSource && matchKeyword
@@ -173,7 +174,7 @@ export function useLogsPage() {
       {
         key: 'ALL',
         label: '全部来源',
-        description: '主程序、适配器与插件',
+        description: '主程序、登录、适配器与插件',
         count: runtimeLogs.value.length,
         errors: Object.values(counts).reduce((sum, entry) => sum + entry.errors, 0)
       },
@@ -186,6 +187,7 @@ export function useLogsPage() {
     const items = sourceFilters.value.filter(item => item.key !== 'ALL')
     return ([
       { kind: 'system', label: '主程序' },
+      { kind: 'login', label: '登录' },
       { kind: 'adapter', label: '适配器' },
       { kind: 'plugin', label: '插件' }
     ] as const)

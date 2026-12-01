@@ -2,7 +2,7 @@ import type { KindFilter, RuntimeLog } from '../../features/logs/types'
 import { getDashboardSession, getSessionBaseUrl } from '../../auth/session'
 import { apiRequest } from '../core/http'
 
-export type LogSourceKind = 'system' | 'adapter' | 'plugin'
+export type LogSourceKind = 'system' | 'login' | 'adapter' | 'plugin'
 
 export interface LogSourceInfo {
   source: string
