@@ -13,6 +13,12 @@ export const WEB_BOOTSTRAP = String.raw`
     port = event.ports[0];
     window.removeEventListener('message', init);
     port.onmessage = ({ data }) => {
+      // The sandbox cannot read the Dashboard's theme. Only accept it over the parent port.
+      if (data?.type === 'color-scheme') {
+        if (data.scheme === 'light' || data.scheme === 'dark')
+          document.documentElement.style.colorScheme = data.scheme;
+        return;
+      }
       const request = pending.get(data?.id);
       if (!request) return;
       pending.delete(data.id);

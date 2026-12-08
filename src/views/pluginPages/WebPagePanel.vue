@@ -15,10 +15,17 @@ import { getApiErrorMessage, apiRequest, apiBlobRequest, apiPluginResponse } fro
 import { serveWebRequest } from './webRequest'
 import { webPageDocument } from './webBridge'
 import { createWebBridgeHost } from './webBridgeHost'
+import { activeColorMode } from '../../theme'
 
 const props = defineProps<{ pluginId: string; definition: PluginPage; ownerKind?: 'plugins' | 'adapters' }>()
 const frame = ref<HTMLIFrameElement>(), document = ref(''), loading = ref(false), error = ref(''), revision = ref(0)
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
 let controller: AbortController | undefined, port: MessagePort | undefined, loads = 0, nonce = ''
+function sendColorScheme() {
+  const mode = activeColorMode.value
+  const scheme = mode === 'system' ? (systemDark.matches ? 'dark' : 'light') : mode
+  port?.postMessage({ type: 'color-scheme', scheme })
+}
 function pagePath() { return `/api/v1/adapters/${encodeURIComponent(props.pluginId)}/pages/${encodeURIComponent(props.definition.id)}` }
 function close() { controller?.abort(); port?.close(); port = undefined }
 async function load() {
@@ -53,14 +60,20 @@ function connect(event: Event) {
   port1.onmessage = ({ data }: MessageEvent<unknown>) => void handle(data)
   port1.start()
   target.contentWindow.postMessage({ type: 'shirobot-web-init' }, '*', [port2])
+  sendColorScheme()
 }
 watch(() => [props.pluginId, props.definition.id, props.ownerKind], () => void load(), { immediate: true })
-onBeforeUnmount(close)
+watch(activeColorMode, sendColorScheme)
+systemDark.addEventListener('change', sendColorScheme)
+onBeforeUnmount(() => {
+  systemDark.removeEventListener('change', sendColorScheme)
+  close()
+})
 </script>
 <style scoped>
 .web-page { display: flex; flex-direction: column; gap: var(--md-space-4); min-width: 0; }
 .page-toolbar { display: flex; align-items: center; justify-content: space-between; }
 .page-toolbar h3, .web-page > p { margin: 0; }
-iframe { width: 100%; min-height: 560px; border: 0; background: var(--md-sys-color-surface); }
+iframe { width: 100%; min-height: 560px; border: 0; border-radius: var(--md-sys-shape-corner-large); background: var(--md-sys-color-surface); }
 p[role='alert'] { color: var(--md-sys-color-error); }
 </style>

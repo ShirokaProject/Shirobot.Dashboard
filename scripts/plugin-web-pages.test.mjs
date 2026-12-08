@@ -20,7 +20,8 @@ after(async () => {
 test('sandbox bootstrap only accepts the parent channel and proves the document nonce', async () => {
   const listeners = new Map(), sent = [], parent = {}
   const window = { addEventListener: (name, handler) => listeners.set(name, handler), removeEventListener: name => listeners.delete(name) }
-  vm.runInNewContext(bridge.webBootstrap('document-nonce'), { window, parent, Blob, URL })
+  const style = {}
+  vm.runInNewContext(bridge.webBootstrap('document-nonce'), { window, parent, Blob, URL, document: { documentElement: { style } } })
   const port = { postMessage: message => sent.push(message), start() {}, close() {} }
   const init = listeners.get('message')
   init({ source: {}, data: { type: 'shirobot-web-init' }, ports: [port] })
@@ -28,6 +29,12 @@ test('sandbox bootstrap only accepts the parent channel and proves the document 
   init({ source: parent, data: { type: 'shirobot-web-init' }, ports: [port] })
   assert.equal(sent[0].type, 'ready'); assert.equal(sent[0].nonce, 'document-nonce')
   assert.equal(listeners.has('message'), false)
+  port.onmessage({ data: { type: 'color-scheme', scheme: 'dark' } })
+  assert.equal(style.colorScheme, 'dark')
+  port.onmessage({ data: { type: 'color-scheme', scheme: 'invalid' } })
+  assert.equal(style.colorScheme, 'dark')
+  port.onmessage({ data: { type: 'color-scheme', scheme: 'light' } })
+  assert.equal(style.colorScheme, 'light')
   const pending = window.ShiroBotDashboard.call('preview', { text: '猫' })
   await new Promise(resolve => setImmediate(resolve))
   assert.equal(sent[1].action, 'preview'); assert.equal(sent[1].op, 'call')
