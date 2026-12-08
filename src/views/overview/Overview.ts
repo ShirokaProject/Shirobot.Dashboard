@@ -6,7 +6,6 @@ import {
   getApiErrorMessage,
   getInstalledPlugins,
   getOverview,
-  getRuntimeLogs,
   requestHostPower,
   startAdapter,
   stopAdapterById,
@@ -15,12 +14,13 @@ import {
   type OverviewLatestError,
   type OverviewResponse
 } from '../../api'
-import type { LogLevel, RuntimeLog } from '../../features/logs/types'
+import type { LogLevel } from '../../features/logs/types'
 import type { Plugin } from '../../features/plugins/types'
 import { faceFor, greetingFor } from '../../features/overview/greeting'
 import { describeRunMode, isContainerRuntime } from '../../features/overview/runtime'
 import { getDashboardSession, getSessionModeLabel } from '../../auth/session'
 import { useBackgroundRefresh } from '../../features/hostState/backgroundRefresh'
+import { useLogsPage } from '../logs/Logs'
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -110,12 +110,11 @@ export function logTone(level: LogLevel): StatusTone {
 export function useOverviewPage() {
   const overview = ref<OverviewResponse | null>(null)
   const adapters = ref<AdapterStatus[]>([])
-  const logs = ref<RuntimeLog[]>([])
+  const { runtimeLogs: logs, loadError: logsError, refreshLogs: loadLogs } = useLogsPage()
   const plugins = ref<Plugin[]>([])
   const loadError = ref('')
   const adaptersError = ref('')
   const pluginsError = ref('')
-  const logsError = ref('')
   const levelFilter = ref<LogLevelFilter>('ALL')
   const busyAdapterId = ref('')
   const powerPending = ref<HostPowerAction | null>(null)
@@ -254,15 +253,6 @@ export function useOverviewPage() {
     }
   }
 
-  async function loadLogs() {
-    try {
-      logs.value = (await getRuntimeLogs({ limit: 50 })).logs ?? []
-      logsError.value = ''
-    } catch (error) {
-      logsError.value = describeLoadError(error, '运行日志')
-    }
-  }
-
   async function loadPlugins() {
     try {
       plugins.value = await getInstalledPlugins()
@@ -315,7 +305,7 @@ export function useOverviewPage() {
   }
 
   onMounted(() => {
-    void Promise.all([loadOverview(), loadAdapters(), loadPlugins(), loadLogs()])
+    void Promise.all([loadOverview(), loadAdapters(), loadPlugins()])
     clockTimer = setInterval(() => { now.value = new Date() }, 30_000)
   })
 

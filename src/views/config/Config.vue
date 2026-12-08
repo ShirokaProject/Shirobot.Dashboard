@@ -56,7 +56,7 @@
           <MdIcon name="send" class="notice-icon" />
           <div>
             <strong>发送测试通知</strong>
-            <span>给所有 Owner 私聊发一条测试消息，不受下面的开关影响；检查 Owner 列表和适配器是否能送达。</span>
+            <span>先打开并保存「推送 Owner 通知」，再给所有 Owner 私聊发一条测试消息；测试不受各类通知开关影响。</span>
           </div>
           <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
             <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
