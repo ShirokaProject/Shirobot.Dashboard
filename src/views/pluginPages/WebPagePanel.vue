@@ -26,10 +26,15 @@ function sendColorScheme() {
   const scheme = mode === 'system' ? (systemDark.matches ? 'dark' : 'light') : mode
   port?.postMessage({ type: 'color-scheme', scheme })
 }
+function randomNonce(): string {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('')
+}
 function pagePath() { return `/api/v1/adapters/${encodeURIComponent(props.pluginId)}/pages/${encodeURIComponent(props.definition.id)}` }
 function close() { controller?.abort(); port?.close(); port = undefined }
 async function load() {
-  close(); document.value = ''; loads = 0; nonce = crypto.randomUUID(); revision.value++; error.value = ''; loading.value = true
+  close(); document.value = ''; loads = 0; nonce = randomNonce(); revision.value++; error.value = ''; loading.value = true
   const request = controller = new AbortController()
   try {
     const result = props.ownerKind === 'adapters'

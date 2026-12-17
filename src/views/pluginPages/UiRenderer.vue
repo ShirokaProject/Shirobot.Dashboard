@@ -29,7 +29,31 @@
     <button type="submit" class="md-button tonal ui-filter-submit" :disabled="busy"><MdIcon name="search" />搜索</button>
   </form>
   <div v-else-if="['gallery', 'list', 'table'].includes(node.type)">
-    <div v-if="node.type === 'table'" class="ui-table"><table><thead><tr><th v-for="(column, i) in node.columns || []" :key="i">{{ column }}</th><th>操作</th></tr></thead><tbody><tr v-for="row in node.rows || []" :key="row.key"><td v-for="(cell, i) in row.cells" :key="i">{{ cell }}</td><td><button v-for="action in actions(row.actions)" :key="action.id" class="md-button text" type="button" :disabled="busy" @click="emit('event', { kind: 'action', element: node.id!, action: action.id, item: row.key }, action)">{{ action.label }}</button></td></tr></tbody></table></div>
+    <div v-if="node.type === 'table'" class="ui-table">
+      <div v-if="hasBatchActions" class="ui-table-batch">
+        <span class="ui-table-batch-count">{{ selectedKeys.length ? `已选 ${selectedKeys.length} 项` : '勾选左侧选项框以批量操作' }}</span>
+        <div class="ui-table-batch-actions">
+          <button v-for="action in node.batch_actions || []" :key="action.id" class="md-button tonal compact" :class="{ danger: action.danger }" type="button" :disabled="busy || !selectedKeys.length" @click="runBatch(action)">{{ action.label }}</button>
+          <button v-if="selectedKeys.length" class="md-button text compact" type="button" :disabled="busy" @click="selectedKeys = []">清空选择</button>
+        </div>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th v-if="hasBatchActions" class="ui-table-select"><input type="checkbox" aria-label="全选" :checked="allSelected" :indeterminate="someSelected" :disabled="busy || !rowKeys.length" @change="toggleAll" /></th>
+            <th v-for="(column, i) in node.columns || []" :key="i">{{ column }}</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row in node.rows || []" :key="row.key" :class="{ selected: hasBatchActions && selectedSet.has(row.key) }">
+            <td v-if="hasBatchActions" class="ui-table-select"><input type="checkbox" :aria-label="`选择 ${row.cells[0] || row.key}`" :checked="selectedSet.has(row.key)" :disabled="busy" @change="toggleRow(row.key)" /></td>
+            <td v-for="(cell, i) in row.cells" :key="i">{{ cell }}</td>
+            <td><button v-for="action in actions(row.actions)" :key="action.id" class="md-button text" type="button" :disabled="busy" @click="emit('event', { kind: 'action', element: node.id!, action: action.id, item: row.key }, action)">{{ action.label }}</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
     <div v-else :class="['ui-items', node.type]">
       <article v-for="row in node.rows || []" :key="row.key" class="ui-item">
         <div v-if="row.card?.image" class="ui-item-media"><PageImage :plugin-id="pluginId" :owner-kind="ownerKind" :page-id="pageId" :file="row.card.image" :alt="row.card.title" /></div>
@@ -77,11 +101,25 @@ const handlers = { state: (s: PageState) => emit('state', s), event: (e: PageEve
 const fileInput = ref<HTMLInputElement | null>(null)
 const inputPrefix = useId()
 const childProps = (node: UiNode) => ({ ...props, node, dialog: false })
-const filterDraft = reactive<PageState>({}), values = reactive<Record<string, unknown>>({})
+const filterDraft = reactive<PageState>({}), values = reactive<Record<string, unknown>>({}), selectedKeys = ref<string[]>([])
+watch(() => [props.pluginId, props.pageId, props.node.id], () => { selectedKeys.value = [] })
 watch(() => [props.node, props.state, props.initialValues], () => {
   for (const filter of props.node.filters || []) filterDraft[filter.key] = props.state[filter.key] || ''
   for (const field of props.node.fields || []) values[field.key] = props.initialValues?.[field.key] ?? field.value ?? (field.kind === 'switch' ? false : ['multiselect', 'users', 'groups'].includes(field.kind) ? [] : '')
+  if (props.node.type === 'table') {
+    const keys = new Set((props.node.rows || []).map(row => row.key))
+    const kept = selectedKeys.value.filter(key => keys.has(key))
+    if (kept.length !== selectedKeys.value.length) selectedKeys.value = kept
+  }
 }, { immediate: true })
+const hasBatchActions = computed(() => props.node.type === 'table' && Boolean(props.node.batch_actions?.length))
+const rowKeys = computed(() => (props.node.rows || []).map(row => row.key))
+const selectedSet = computed(() => new Set(selectedKeys.value))
+const allSelected = computed(() => rowKeys.value.length > 0 && rowKeys.value.every(key => selectedSet.value.has(key)))
+const someSelected = computed(() => selectedKeys.value.length > 0 && !allSelected.value)
+function toggleRow(key: string) { selectedKeys.value = selectedSet.value.has(key) ? selectedKeys.value.filter(item => item !== key) : [...selectedKeys.value, key] }
+function toggleAll() { selectedKeys.value = allSelected.value ? [] : [...rowKeys.value] }
+function runBatch(action: { id: string; label: string; confirm?: string; danger?: boolean }) { if (selectedKeys.value.length && props.node.id) emit('event', { kind: 'batch', element: props.node.id, action: action.id, items: [...selectedKeys.value] }, action) }
 const activeTab = computed(() => props.node.tabs?.find(t => t.id === props.state[props.node.id!])?.id || props.node.tabs?.[0]?.id)
 const pageNumber = computed(() => Math.max(1, Number(props.state[props.node.id!]) || 1))
 const hasMore = computed(() => props.node.has_more ?? (props.node.total != null && pageNumber.value * (props.node.page_size || 24) < props.node.total))
@@ -127,7 +165,13 @@ function setDirectory(key: string, value: string[], multiple: boolean) { values[
 .ui-items.list .ui-item { display: flex; align-items: flex-start; }
 .ui-items.list .ui-item-media { width: 120px; flex: 0 0 120px; }
 .ui-items.list .ui-item-body { flex: 1; min-width: 0; }
-.ui-table { overflow-x: auto; }
+.ui-table { overflow-x: auto; display: flex; flex-direction: column; gap: var(--md-space-3); }
+.ui-table-batch { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--md-space-3); padding: var(--md-space-2) var(--md-space-3); border-radius: var(--md-sys-shape-corner-medium); background: var(--app-card); }
+.ui-table-batch-count { font: var(--md-sys-typescale-body-small); color: var(--md-sys-color-on-surface-variant); }
+.ui-table-batch-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--md-space-2); }
+.ui-table-select { width: 1%; white-space: nowrap; }
+.ui-table-select input[type='checkbox'] { cursor: pointer; vertical-align: middle; }
+tr.selected td { background: var(--md-sys-color-surface-container-low); }
 table { width: 100%; border-collapse: collapse; }
 td, th { padding: var(--md-space-3); text-align: left; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
 .ui-pager { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: var(--md-space-2); font: var(--md-sys-typescale-body-small); }

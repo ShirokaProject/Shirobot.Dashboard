@@ -77,8 +77,7 @@ export function usePluginsPage() {
   }
 
   function isPluginToggleLocked(plugin: Plugin) {
-    return plugin.status === 'error'
-      || Boolean(hostOperation.value)
+    return Boolean(hostOperation.value)
       || Boolean(runningPluginActionId.value)
       || toggleLockedPluginIds.value.has(plugin.id)
   }

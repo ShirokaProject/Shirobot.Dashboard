@@ -1,6 +1,6 @@
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { applyHostUpdate, checkHostUpdate, getApiErrorMessage, getOverview, type OverviewResponse } from '../../api'
+import { applyHostUpdate, uploadHostExecutable, checkHostUpdate, getApiErrorMessage, getOverview, type OverviewResponse } from '../../api'
 import { hostUpdateSnapshot } from '../../features/plugins/updateCounts'
 import { toastError } from '../../features/toast'
 import { DOCS_URL } from '../../features/docs'
@@ -104,6 +104,35 @@ export function useAboutPage() {
     }
   }
 
+  async function replaceHost(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const file = input.files?.[0]
+    input.value = ''
+    if (!file || applyingUpdate.value || restarting.value) return
+    updateError.value = ''
+    applyingUpdate.value = true
+    try {
+      try {
+        await ElMessageBox.confirm(
+          `将用「${file.name}」替换当前主程序并重启，连接会暂时中断。`,
+          '替换宿主',
+          { confirmButtonText: '上传并重启', cancelButtonText: '取消', type: 'warning' }
+        )
+      } catch {
+        return
+      }
+      const result = await uploadHostExecutable(file)
+      if (!result.ok) throw new Error(result.message || '宿主替换失败')
+      restarting.value = result.restarting
+      ElMessage.success(result.message)
+    } catch (error) {
+      updateError.value = getApiErrorMessage(error, '宿主替换失败')
+      ElMessage.error(updateError.value)
+    } finally {
+      applyingUpdate.value = false
+    }
+  }
+
   /** Plain-text summary for bug reports */
   async function copyDiagnostics() {
     const lines = [
@@ -122,6 +151,6 @@ export function useAboutPage() {
     dashboardVersion: DASHBOARD_VERSION,
     versionFacts,
     copyDiagnostics,
-    updateCheck, checkingUpdate, applyingUpdate, restarting, updateError, checkUpdate, updateAndRestart
+    updateCheck, checkingUpdate, applyingUpdate, restarting, updateError, checkUpdate, updateAndRestart, replaceHost
   }
 }

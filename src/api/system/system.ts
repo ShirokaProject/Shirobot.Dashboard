@@ -63,6 +63,12 @@ export function applyHostUpdate() {
   return apiRequest<HostPowerResponse & { restarting: boolean }>('/api/v1/system/update', { method: 'POST' })
 }
 
+export function uploadHostExecutable(file: File) {
+  return apiRequest<HostPowerResponse & { restarting: boolean }>('/api/v1/system/update/upload', {
+    method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file
+  })
+}
+
 export interface RestartNoticeResponse {
   recommended: boolean
   reasons: string[]

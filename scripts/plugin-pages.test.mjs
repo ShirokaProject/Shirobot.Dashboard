@@ -174,6 +174,7 @@ test('component renderer escapes plugin content and only renders allowed row act
     { type: 'text', markdown: true, text: '**Bold** <img src=x onerror=alert(1)> [unsafe](javascript:alert(1))' },
     { type: 'link', text: 'unsafe link', url: 'javascript:alert(1)' },
     { type: 'gallery', id: 'n.3', actions: [{ id: 'delete', label: 'Delete' }, { id: 'format', label: 'Forbidden' }], rows: [{ key: 'one', cells: [], card: { title: 'Cat', tags: ['cute'] }, actions: ['delete'] }] },
+    { type: 'table', id: 'n.4', columns: ['Tool'], actions: [{ id: 'edit', label: 'Edit' }], batch_actions: [{ id: 'bulk-public', label: '设为公开' }], rows: [{ key: 't1', cells: ['tool_one'], actions: ['edit'] }] },
     { type: 'upload', id: 'import', label: 'Upload', accept: ['image/png'], max_bytes: 1000 },
     { type: 'form', id: 'hidden', dialog: true, submit_label: 'Hidden save', fields: [] },
     { type: 'pager', id: 'page', total: 25, page_size: 24 }
@@ -183,6 +184,7 @@ test('component renderer escapes plugin content and only renders allowed row act
   assert.ok(/<strong[^>]*>Bold<\/strong>/.test(html) && !html.includes('<img src=x'))
   assert.ok(!html.includes('href="javascript:'))
   assert.ok(html.includes('Delete') && !html.includes('Forbidden'))
+  assert.ok(html.includes('type="checkbox"') && html.includes('aria-label="全选"') && html.includes('设为公开'))
   assert.ok(html.includes('accept="image/png"') && html.includes('type="file"'))
   assert.ok(!html.includes('Hidden save'))
   assert.ok(html.includes('共 25 条'))

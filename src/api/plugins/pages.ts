@@ -79,13 +79,14 @@ export interface UiNode {
   markdown?: boolean; file?: string; alt?: string; url?: string; page?: string; confirm?: string; danger?: boolean
   children?: UiNode[]; tabs?: Array<{ id: string; title: string; children: UiNode[] }>
   columns?: string[]; actions?: Array<{ id: string; label: string; confirm?: string; danger?: boolean }>
+  batch_actions?: Array<{ id: string; label: string; confirm?: string; danger?: boolean }>
   rows?: Array<{ key: string; cells: string[]; card?: { title: string; description?: string; image?: string; tags: string[]; meta?: string }; actions: string[] }>
   filters?: Array<{ key: string; label: string; kind: string; options: Array<{ value: string; label: string }> }>
   total?: number; page_size?: number; has_more?: boolean; accept?: string[]; max_bytes?: number
   fields?: UiField[]; dialog?: boolean; submit_label?: string
 }
 export type PageState = Record<string, string>
-export interface PageEvent { kind: 'click' | 'action' | 'submit'; element: string; action?: string; item?: string; values?: Record<string, unknown> }
+export interface PageEvent { kind: 'click' | 'action' | 'batch' | 'submit'; element: string; action?: string; item?: string; items?: string[]; values?: Record<string, unknown> }
 export interface PageView { view: UiNode | null; state: PageState }
 export interface PageEventResponse extends PageView {
   result: { ok: boolean; message?: string; details?: string; details_title?: string

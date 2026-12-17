@@ -38,6 +38,10 @@
             <button v-if="updateCheck?.update_available && updateCheck.can_apply" type="button" class="md-button filled" :aria-busy="applyingUpdate || restarting" @click="updateAndRestart">
               <MdIcon name="download" />更新并重启
             </button>
+            <input ref="hostFile" type="file" hidden @change="replaceHost" />
+            <button type="button" class="md-button tonal" :disabled="applyingUpdate || restarting" @click="hostFile?.click()">
+              上传主程序
+            </button>
           </div>
           <p v-if="restarting">新版本已安装，宿主正在重启。稍后刷新页面即可重新连接。</p>
           <template v-else-if="updateCheck">
@@ -80,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import avatarUrl from '../../assets/images/avatar.png'
 import GitHubIcon from '../../components/GitHubIcon.vue'
 import HostReleaseNotes from '../../components/HostReleaseNotes.vue'
@@ -87,7 +92,8 @@ import MdIcon from '../../components/MdIcon.vue'
 import { DOCS_URL } from '../../features/docs'
 import { links, ORG_URL, useAboutPage } from './About'
 
-const { dashboardVersion, versionFacts, copyDiagnostics, updateCheck, checkingUpdate, applyingUpdate, restarting, updateError, checkUpdate, updateAndRestart } = useAboutPage()
+const hostFile = ref<HTMLInputElement | null>(null)
+const { dashboardVersion, versionFacts, copyDiagnostics, updateCheck, checkingUpdate, applyingUpdate, restarting, updateError, checkUpdate, updateAndRestart, replaceHost } = useAboutPage()
 </script>
 
 <style scoped src="./About.css"></style>
