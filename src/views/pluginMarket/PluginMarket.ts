@@ -131,6 +131,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
     integration: '集成',
     game: '游戏',
     development: '开发',
+    debug: '调试',
     other: '其他'
   }
 

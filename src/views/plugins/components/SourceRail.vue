@@ -6,8 +6,8 @@
         <button
           type="button"
           class="rail-item"
-          :class="{ selected: view === 'catalog' && source.id === activeSourceId && (!source.builtIn || pluginGroup !== 'third-party') }"
-          :aria-current="view === 'catalog' && source.id === activeSourceId && (!source.builtIn || pluginGroup !== 'third-party') ? 'true' : undefined"
+          :class="{ selected: view === 'catalog' && source.id === activeSourceId && (!source.builtIn || !pluginGroup || pluginGroup === 'official') }"
+          :aria-current="view === 'catalog' && source.id === activeSourceId && (!source.builtIn || !pluginGroup || pluginGroup === 'official') ? 'true' : undefined"
           @click="emit('selectCatalog', source.id)"
         >
           <MdIcon :name="source.builtIn ? 'verified' : 'folder'" class="rail-icon" />
@@ -15,6 +15,7 @@
             <strong>{{ source.builtIn && pluginGroup ? '官方插件' : source.name }}</strong>
             <small>{{ source.builtIn ? (pluginGroup ? 'ShirokaProject' : '官方收录') : source.url }}</small>
           </span>
+          <span v-if="source.builtIn && pluginCounts" class="rail-count">{{ pluginCounts.official }}</span>
         </button>
         <button
           v-if="!source.builtIn"
@@ -32,9 +33,19 @@
           :aria-current="view === 'catalog' && pluginGroup === 'third-party' ? 'true' : undefined" @click="emit('selectThirdParty')">
           <MdIcon name="folder" class="rail-icon" />
           <span class="rail-text"><strong>第三方插件</strong><small>社区开发者</small></span>
+          <span v-if="pluginCounts" class="rail-count">{{ pluginCounts['third-party'] }}</span>
+        </button>
+      </li>
+      <li v-if="pluginGroup">
+        <button type="button" class="rail-item" :class="{ selected: view === 'catalog' && pluginGroup === 'debug' }"
+          :aria-current="view === 'catalog' && pluginGroup === 'debug' ? 'true' : undefined" @click="emit('selectDebug')">
+          <MdIcon name="code" class="rail-icon" />
+          <span class="rail-text"><strong>Debug 插件</strong><small>开发与调试工具</small></span>
+          <span v-if="pluginCounts" class="rail-count">{{ pluginCounts.debug }}</span>
         </button>
       </li>
     </ul>
+    <slot name="filters" />
     <button v-if="CUSTOM_MARKET_SOURCES_ENABLED" type="button" class="rail-add" @click="emit('add', 'catalog')">
       <MdIcon name="add" />添加目录
     </button>
@@ -68,6 +79,7 @@
 import { vIndicator } from '../../../features/motion'
 import MdIcon from '../../../components/MdIcon.vue'
 import { CUSTOM_MARKET_SOURCES_ENABLED, type CatalogSource, type SourceType } from '../../../features/plugins/catalogSources'
+import type { PluginCatalogGroup } from '../../../features/plugins/marketCatalog'
 
 withDefaults(defineProps<{
   sources: CatalogSource[]
@@ -75,13 +87,15 @@ withDefaults(defineProps<{
   view: 'catalog' | 'direct'
   directCount: number
   /** What the sources hold: 插件 or Adapter */
-  pluginGroup?: 'official' | 'third-party'
+  pluginGroup?: PluginCatalogGroup
+  pluginCounts?: Record<PluginCatalogGroup, number>
   noun?: string
 }>(), { noun: '插件' })
 
 const emit = defineEmits<{
   selectCatalog: [id: string]
   selectThirdParty: []
+  selectDebug: []
   selectDirect: []
   removeCatalog: [id: string]
   add: [type: SourceType]
@@ -240,5 +254,12 @@ h3 ~ h3 {
 
 .rail-add:hover {
   background: color-mix(in srgb, var(--app-accent) var(--md-sys-state-hover-opacity), transparent);
+}
+
+@media (max-width: 1023px) {
+  .rail-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  }
 }
 </style>

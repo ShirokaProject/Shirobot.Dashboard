@@ -425,7 +425,7 @@ const demoMarketplace: PluginMarketResponse = {
       authors: [{ name: 'Mika', url: 'https://github.com/mika' }],
       repository: 'https://github.com/ShirokaProject/ShiroBot.Plugin.Weather',
       license: 'MIT',
-      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0' },
+      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0', status: 'verified', abi: { 'ShiroBot.SDK': '1.1.0.0' } },
       deprecated: false,
       release: {
         version: '2.3.0',
@@ -451,7 +451,7 @@ const demoMarketplace: PluginMarketResponse = {
       authors: [{ name: 'Community', url: 'https://github.com/ShirokaProject' }],
       repository: 'ShirokaProject/ShiroBot.Plugin.Rss',
       license: 'GPL-3.0',
-      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0' },
+      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0', status: 'verified', abi: { 'ShiroBot.SDK': '1.1.0.0', 'ShiroBot.Model.QQ': '1.0.0.0' } },
       deprecated: false,
       release: {
         version: '1.4.2',
@@ -477,7 +477,7 @@ const demoMarketplace: PluginMarketResponse = {
       authors: [{ name: 'Shiro Labs', url: 'https://github.com/ShirokaProject' }],
       repository: 'ShirokaProject/ShiroBot.Plugin.AIChat',
       license: 'Apache-2.0',
-      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0' },
+      compatibility: { shirobot: '>=0.1.0', framework: 'net10.0', status: 'verified', abi: { 'ShiroBot.SDK': '1.1.0.0' } },
       deprecated: false,
       release: {
         version: '0.7.0',
@@ -512,6 +512,33 @@ for (const plugin of demoPlugins.filter(plugin => plugin.hasUpdate && !demoMarke
     },
     health: { status: 'available', message: '演示更新包。' },
     installed: { version: plugin.version, enabled: plugin.status === 'enabled' }
+  })
+}
+
+// Representative Model and debug entries for the local demo; production uses the release catalog.
+for (const entry of [
+  { id: 'telegram-tools', name: 'Telegram Tools', category: 'utility', owner: 'ShirokaProject',
+    description: '演示：Telegram 群组管理、消息链接与频道工具。', models: ['Telegram'] },
+  { id: 'discord-tools', name: 'Discord Tools', category: 'management', owner: 'ShirokaProject',
+    description: '演示：Discord 服务器管理与角色工具。', models: ['Discord'] },
+  { id: 'community-bridge', name: 'Community Bridge', category: 'integration', owner: 'Community',
+    description: '演示：连接 QQ 与 Telegram 的跨平台消息工具。', models: ['QQ', 'Telegram'] },
+  { id: 'event-inspector', name: 'Event Inspector', category: 'debug', owner: 'ShirokaProject',
+    description: '演示：查看通用消息事件与调用结果，辅助插件开发和诊断。', models: [] },
+  { id: 'qq-debug', name: 'QQ Debug', category: 'development', owner: 'Community',
+    description: '演示：检查 QQ Model 事件和平台接口。', models: ['QQ'] }
+]) {
+  const repository = `https://github.com/${entry.owner}/ShiroBot.Plugin.${entry.id}`
+  demoMarketplace.plugins.push({
+    id: entry.id, kind: 'plugin', name: entry.name, category: entry.category, description: entry.description,
+    authors: [{ name: entry.owner }], repository, license: 'MIT', deprecated: false,
+    compatibility: { shirobot: 'unknown', framework: 'net10.0', status: 'verified', abi: {
+      'ShiroBot.SDK': '1.1.0.0', ...Object.fromEntries(entry.models.map(model => [`ShiroBot.Model.${model}`, '1.0.0.0']))
+    } },
+    release: { version: '1.0.0', prerelease: false, publishedAt: '2026-12-01T00:00:00Z',
+      pageUrl: `${repository}/releases/tag/v1.0.0`, downloadCount: 120,
+      asset: { name: `${entry.id}.dll`, url: `${repository}/releases/download/v1.0.0/${entry.id}.dll`, size: 65536, digest: `sha256:${'6'.repeat(64)}` } },
+    health: { status: 'available', message: '演示目录条目。' }
   })
 }
 
@@ -663,6 +690,10 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
   if (method === 'GET' && pathname === '/api/v1/restart-notice') return { recommended: false, reasons: [] } as T
 
   if (method === 'GET' && pathname === '/api/v1/overview') return clone(demoOverview) as T
+  if (method === 'GET' && pathname === '/api/v1/plugins/contract-abi') return {
+    'ShiroBot.SDK': '1.1.0.0', 'ShiroBot.Model.QQ': '1.0.0.0',
+    'ShiroBot.Model.Telegram': '1.0.0.0', 'ShiroBot.Model.Discord': '1.0.0.0'
+  } as T
   if (method === 'GET' && pathname === '/api/v1/plugins/list') return clone(demoPlugins) as T
   if (method === 'GET' && pathname === '/api/v1/adapter-packages') return clone(demoAdapterPackages) as T
   if (method === 'GET' && pathname === '/api/v1/adapters') return clone(demoAdapters) as T

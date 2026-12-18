@@ -41,13 +41,19 @@
           :active-source-id="market.activeSource.value.id"
           :view="discoverView"
           :plugin-group="pluginGroup"
+          :plugin-counts="catalogCounts"
           @select-third-party="selectThirdParty"
+          @select-debug="selectDebug"
           :direct-count="market.directEntries.value.length"
           @select-catalog="selectCatalog"
           @select-direct="discoverView = 'direct'"
           @remove-catalog="market.removeSource"
           @add="openAddSource"
-        />
+        >
+          <template #filters>
+            <ModelFilters v-if="discoverView === 'catalog'" v-model="modelFilter" :filters="modelFilters" />
+          </template>
+        </SourceRail>
       </div>
 
       <!-- List pane: scan names first, details on the right -->
@@ -180,7 +186,7 @@
         <template v-else>
           <header class="list-head">
             <div class="list-head-text">
-              <strong>{{ market.activeSource.value.builtIn ? (pluginGroup === 'official' ? '官方插件' : '第三方插件') : market.activeSource.value.name }}</strong>
+              <strong>{{ catalogTitle }}</strong>
               <a
                 v-if="sourceRepo"
                 class="source-link"
@@ -189,6 +195,7 @@
                 rel="noopener noreferrer"
               ><GitHubIcon /><span>{{ sourceRepo }}</span></a>
               <small v-else>{{ market.sourceRepository.value || catalogDescription }}</small>
+              <small>{{ activeModelFilter?.label }} · {{ discoverList.length }} 个插件</small>
             </div>
             <span v-if="market.marketplacePlugins.value.length" class="list-head-time">更新于 {{ market.generatedAt.value }}</span>
             <button
@@ -206,7 +213,7 @@
           <div class="list-filters">
             <div v-indicator:toggle class="button-group" role="radiogroup" aria-label="插件分类">
               <button
-                v-for="category in market.categories.value"
+                v-for="category in catalogCategories"
                 :key="category"
                 type="button"
                 role="radio"
@@ -285,7 +292,7 @@
           :installable="market.canInstallPlugin(market.selectedPlugin.value)"
           :install-label="market.installButtonLabel(market.selectedPlugin.value)"
           :preparing="Boolean(market.preparingPluginId.value)"
-          :origin="discoverView === 'direct' ? '直接添加的仓库' : market.activeSource.value.name"
+          :origin="discoverView === 'direct' ? '直接添加的仓库' : catalogTitle"
           @install="market.preparePluginInstall"
         />
         <div v-if="!detailHasContent" class="list-empty">
@@ -356,13 +363,13 @@ import SiteIcon from '../../components/SiteIcon.vue'
 import {
   CUSTOM_MARKET_SOURCES_ENABLED,
   githubRepoOf,
-  isOfficialPluginRepository,
   repoHostLabel,
   type ParsedRepository,
   type SourceType
 } from '../../features/plugins/catalogSources'
 import type { Plugin } from '../../features/plugins/types'
 import { findPluginMarketEntry, withPluginUpdate } from '../../features/plugins/updates'
+import { matchesCatalogGroup, matchesPluginModel, pluginModelFilters, type PluginCatalogGroup } from '../../features/plugins/marketCatalog'
 import PluginUploadDialog from '../plugin/components/PluginUploadDialog.vue'
 import { usePluginsPage } from '../plugin/Plugins'
 import { usePluginMarketPage, type DirectEntry } from '../pluginMarket/PluginMarket'
@@ -371,6 +378,7 @@ import AddSourceDialog from './components/AddSourceDialog.vue'
 import InstalledDetail from './components/InstalledDetail.vue'
 import MarketDetail from './components/MarketDetail.vue'
 import SourceRail from './components/SourceRail.vue'
+import ModelFilters from './components/ModelFilters.vue'
 
 type HubTab = 'installed' | 'discover'
 
@@ -433,14 +441,35 @@ function updateAllPlugins() {
 }
 
 // Keep the selected market sort within each group, with installed plugins last.
-const pluginGroup = ref<'official' | 'third-party'>('official')
+const pluginGroup = ref<PluginCatalogGroup>('official')
+const modelFilter = ref('all')
+const catalogCounts = computed(() => Object.fromEntries(
+  (['official', 'third-party', 'debug'] as const).map(group =>
+    [group, market.marketplacePlugins.value.filter(plugin => matchesCatalogGroup(plugin, group)).length])
+) as Record<PluginCatalogGroup, number>)
+const catalogPlugins = computed(() => market.marketplacePlugins.value.filter(plugin =>
+  !market.activeSource.value.builtIn || matchesCatalogGroup(plugin, pluginGroup.value)))
+const modelFilters = computed(() => pluginModelFilters(catalogPlugins.value))
+const activeModelFilter = computed(() => modelFilters.value.find(filter => filter.id === modelFilter.value))
+const catalogCategories = computed(() => ['全部', ...new Set(catalogPlugins.value
+  .filter(plugin => matchesPluginModel(plugin, modelFilter.value)).map(plugin => plugin.category).filter(Boolean))])
+watch(catalogCategories, categories => {
+  if (!categories.includes(market.activeCategory.value)) market.activeCategory.value = '全部'
+})
+watch(modelFilters, filters => {
+  if (!filters.some(filter => filter.id === modelFilter.value)) modelFilter.value = 'all'
+})
 const discoverList = computed(() => market.filteredPlugins.value
-  .filter(plugin => !market.activeSource.value.builtIn || isOfficialPluginRepository(plugin.repository) === (pluginGroup.value === 'official'))
+  .filter(plugin => (!market.activeSource.value.builtIn || matchesCatalogGroup(plugin, pluginGroup.value))
+    && matchesPluginModel(plugin, modelFilter.value))
   .sort((a, b) => Number(Boolean(a.installed)) - Number(Boolean(b.installed))))
 
 const discoverEmptyText = computed(() => {
   const total = market.marketplacePlugins.value.length
   if (!total) return '这个源暂无插件'
+  if (!catalogPlugins.value.length) return pluginGroup.value === 'debug' ? '目录中暂未收录 Debug 插件' : '这个目录暂无插件'
+  if (!market.keyword.value && market.activeCategory.value === '全部')
+    return '当前 Model 下暂无插件'
   return '没有匹配的插件'
 })
 
@@ -488,6 +517,8 @@ const addSourceType = ref<SourceType>('repo')
 function selectCatalog(id: string) {
   discoverView.value = 'catalog'
   pluginGroup.value = 'official'
+  modelFilter.value = 'all'
+  market.activeCategory.value = '全部'
   market.selectSource(id)
 }
 
@@ -496,6 +527,17 @@ function selectThirdParty() {
   if (builtIn) market.selectSource(builtIn.id)
   discoverView.value = 'catalog'
   pluginGroup.value = 'third-party'
+  modelFilter.value = 'all'
+  market.activeCategory.value = '全部'
+}
+
+function selectDebug() {
+  const builtIn = market.sources.value.find(source => source.builtIn)
+  if (builtIn) market.selectSource(builtIn.id)
+  discoverView.value = 'catalog'
+  pluginGroup.value = 'debug'
+  modelFilter.value = 'all'
+  market.activeCategory.value = '全部'
 }
 
 function openAddSource(type: SourceType) {
@@ -515,8 +557,12 @@ function addCatalog(name: string, url: string) {
 }
 
 const sourceRepo = computed(() => githubRepoOf(market.sourceRepository.value))
+const catalogTitle = computed(() => market.activeSource.value.builtIn
+  ? { official: '官方插件', 'third-party': '第三方插件', debug: 'Debug 插件' }[pluginGroup.value]
+  : market.activeSource.value.name)
 const catalogDescription = computed(() => {
   if (!market.activeSource.value.builtIn) return '自定义目录'
+  if (pluginGroup.value === 'debug') return '用于开发、诊断与验证的插件'
   return pluginGroup.value === 'official' ? 'ShirokaProject 官方维护的插件' : '社区开发者发布的插件，安装前请确认来源'
 })
 
