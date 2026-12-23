@@ -1,4 +1,5 @@
 import type { KindFilter, RuntimeLog } from '../../features/logs/types'
+import { getStoredDeviceToken } from '../../auth/device'
 import { getDashboardSession, getSessionBaseUrl } from '../../auth/session'
 import { apiRequest } from '../core/http'
 
@@ -75,6 +76,10 @@ export function getLogStreamUrl(source?: string, tail?: number) {
   if (tail !== undefined) url.searchParams.set('tail', String(tail))
   if (session?.token.trim()) {
     url.searchParams.set('token', session.token.trim())
+  }
+  const deviceToken = getStoredDeviceToken(baseUrl)
+  if (deviceToken) {
+    url.searchParams.set('device_token', deviceToken)
   }
 
   return url.toString()

@@ -1,3 +1,4 @@
+import { attachDeviceHeaders, captureDeviceToken } from '../../auth/device'
 import { buildApiUrl } from '../core/http'
 
 export type ApiKeyCheck =
@@ -10,6 +11,7 @@ export type ApiKeyCheck =
 export async function verifyApiKey(token: string, baseUrl: string): Promise<ApiKeyCheck> {
   const headers = new Headers()
   if (token) headers.set('Authorization', `Bearer ${token}`)
+  attachDeviceHeaders(headers, baseUrl)
 
   let response: Response
   try {
@@ -18,7 +20,10 @@ export async function verifyApiKey(token: string, baseUrl: string): Promise<ApiK
     return { ok: false, reason: 'unreachable' }
   }
 
-  if (response.ok) return { ok: true }
+  if (response.ok) {
+    captureDeviceToken(response, baseUrl)
+    return { ok: true }
+  }
   if (response.status === 401 || response.status === 403) return { ok: false, reason: 'unauthorized' }
   return { ok: false, reason: 'server', status: response.status }
 }

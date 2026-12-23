@@ -683,7 +683,7 @@ const demoStreamLines: Array<Omit<LogEntry, 'time'>> = [
   { source: 'OneBot v11', level: 'log', message: '收到私聊消息 200000002: /help' },
   { source: 'Plugin Loader', level: 'info', message: '检查插件更新：2 个可更新。' },
   { source: 'system', level: 'info', message: 'GC 完成，堆内存 32 MB。' },
-  { source: 'login', level: 'info', message: '登录成功：203.0.113.8，Chrome · macOS（新设备）' },
+  { source: 'login', level: 'info', message: '登录成功：203.0.113.8，Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36（新设备）' },
   { source: 'login', level: 'warning', message: '密钥错误：198.51.100.23，curl' },
   { source: 'login', level: 'error', message: '198.51.100.23 在 10 分钟内 5 次密钥错误，封禁 30 分钟' }
 ]

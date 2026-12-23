@@ -1,3 +1,4 @@
+import { attachDeviceHeaders, captureDeviceToken } from '../../auth/device'
 import { getDashboardSession, getSessionBaseUrl, isDemoMode } from '../../auth/session'
 import { ApiError } from './errors'
 
@@ -20,7 +21,7 @@ export function buildApiUrl(path: string, baseUrl = getSessionBaseUrl()) {
   return `${baseUrl.replace(/\/$/, '')}/${path.replace(/^\//, '')}`
 }
 
-function buildRequestInit(init?: RequestInit): RequestInit | undefined {
+function buildRequestInit(init?: RequestInit, baseUrl = getSessionBaseUrl()): RequestInit | undefined {
   const token = getDashboardSession()?.token.trim()
   if (!token) return init
 
@@ -28,6 +29,7 @@ function buildRequestInit(init?: RequestInit): RequestInit | undefined {
   if (!headers.has('Authorization')) {
     headers.set('Authorization', `Bearer ${token}`)
   }
+  attachDeviceHeaders(headers, baseUrl)
 
   return {
     ...init,
@@ -114,7 +116,8 @@ export async function apiFileDownloadRequest(
 }
 
 async function authenticatedResponse(path: string, init?: RequestInit) {
-  const response = await fetch(buildApiUrl(path), buildRequestInit(init))
+  const baseUrl = getSessionBaseUrl()
+  const response = await fetch(buildApiUrl(path, baseUrl), buildRequestInit(init, baseUrl))
 
   if (!response.ok) {
     let body: unknown = null
@@ -127,6 +130,7 @@ async function authenticatedResponse(path: string, init?: RequestInit) {
     throw new ApiError(response.statusText || 'API request failed', response.status, body)
   }
 
+  captureDeviceToken(response, baseUrl)
   return response
 }
 
