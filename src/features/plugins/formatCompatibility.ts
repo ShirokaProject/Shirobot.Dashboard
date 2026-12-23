@@ -1,3 +1,7 @@
+function contractLabel(name: string) {
+  return name.replace(/^ShiroBot\./, '').replace(/^Model\./, '')
+}
+
 export function formatContractCompatibility(value: {
   shirobot?: string
   framework?: string
@@ -8,7 +12,7 @@ export function formatContractCompatibility(value: {
 }) {
   const parts: string[] = []
   for (const [name, version] of Object.entries(value.abi ?? {})) {
-    parts.push(`${name.replace(/^ShiroBot\./, '')} ABI ${version}`)
+    parts.push(`${contractLabel(name)} ABI ${version}`)
   }
   if (!parts.length) {
     if (value.status) parts.push('ABI 未知')
@@ -36,12 +40,12 @@ export function contractAbiRejection(required: Record<string, string> | undefine
     const name = rawName.startsWith('ShiroBot.') ? rawName : `ShiroBot.${rawName}`
     if (!host) return '无法确认宿主 ABI，请更新宿主或稍后重试'
     const installed = host[name]
-    if (!installed) return `宿主缺少 ${name} 契约`
+    if (!installed) return `宿主缺少 ${contractLabel(name)} 契约`
     const parse = (value: string) => /^\d+(?:\.\d+){1,3}$/.test(value) ? value.split('.').map(Number) : null
     const wanted = parse(version), current = parse(installed)
-    if (!wanted || !current) return `${name} ABI 信息无效，无法确认兼容性`
+    if (!wanted || !current) return `${contractLabel(name)} ABI 信息无效，无法确认兼容性`
     const newer = [0, 1, 2, 3].map(i => (wanted[i] ?? 0) - (current[i] ?? 0)).find(delta => delta !== 0) ?? 0
-    if (wanted[0] !== current[0] || newer > 0) return `需要 ${name} ABI ${version}，当前宿主为 ${installed}`
+    if (wanted[0] !== current[0] || newer > 0) return `需要 ${contractLabel(name)} ABI ${version}，当前宿主为 ${installed}`
   }
   return ''
 }

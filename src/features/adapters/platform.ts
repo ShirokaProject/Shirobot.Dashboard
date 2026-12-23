@@ -1,5 +1,6 @@
 const PLATFORM_LABELS: Record<string, string> = {
   qq: 'QQ',
+  'qq-official': 'QQ',
   tg: 'Telegram',
   telegram: 'Telegram',
   wechat: '微信',
@@ -27,12 +28,19 @@ export function formatPlatform(value: string): string {
  * when no Model is known.
  */
 export function formatAdapterPlatform(platform: string, models: readonly string[]): string {
-  const families = [...new Set(models.map(formatPlatform))].filter(Boolean)
-  if (families.length) return families.join(' / ')
-  return platform.trim() ? formatPlatform(platform) : '未声明'
+  return adapterPlatformFields(platform, models).platform
+}
+
+/** Keep individual names for filtering alongside the existing display string. */
+export function adapterPlatformFields(platform: string, models: readonly string[]) {
+  const platforms = [...new Set(models.map(name => name.trim()).filter(Boolean).map(formatPlatform))]
+  const fallback = platform.trim()
+  if (!platforms.length && fallback && fallback.toLowerCase() !== 'unknown' && fallback !== '未声明')
+    platforms.push(formatPlatform(fallback))
+  return { platforms, platform: platforms.join(' / ') || '未声明' }
 }
 
 /** Model names from ABI requirement keys such as "ShiroBot.Model.QQ" or "Model.QQ". */
 export function modelsFromAbi(abi: Record<string, unknown>): string[] {
-  return Object.keys(abi).map(name => /(?:^|\.)Model\.([^.\s]+)$/.exec(name)?.[1]).filter((name): name is string => Boolean(name))
+  return Object.keys(abi).map(name => /(?:^|\.)Model\.([^.\s]+)$/i.exec(name)?.[1]).filter((name): name is string => Boolean(name))
 }

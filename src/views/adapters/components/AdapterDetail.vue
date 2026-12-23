@@ -35,7 +35,7 @@
         <dt><MdIcon name="settings" />配置</dt>
         <dd class="mono path" :title="adapter.configPath">{{ fileName(adapter.configPath) }}</dd>
       </div>
-      <AdapterMarketFacts :entry="marketEntry" :repository="adapter.repository" />
+      <AdapterMarketFacts :entry="marketEntry" :installed="adapter" />
     </dl>
 
     <AdapterActions :id="adapter.id" :loaded="adapter.loaded" :busy="busy" />

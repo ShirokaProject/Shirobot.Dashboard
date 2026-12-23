@@ -87,6 +87,32 @@ export async function apiBlobRequest(path: string, init?: RequestInit): Promise<
   return (await authenticatedResponse(path, init)).blob()
 }
 
+export async function apiFileDownloadRequest(
+  path: string,
+  fallbackFileName: string,
+  init?: RequestInit
+): Promise<{ blob: Blob; fileName: string }> {
+  if ((import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true') && isDemoMode()) {
+    return { blob: new Blob(['demo-archive'], { type: 'application/zip' }), fileName: fallbackFileName }
+  }
+
+  const response = await authenticatedResponse(path, init)
+  const disposition = response.headers.get('content-disposition') ?? ''
+  const utf8Match = disposition.match(/filename\*=UTF-8''([^;\s]+)/i)
+  const plainMatch = disposition.match(/filename="?([^";\s]+)"?/i)
+  let fileName = fallbackFileName
+  if (utf8Match?.[1]) {
+    try {
+      fileName = decodeURIComponent(utf8Match[1])
+    } catch {
+      fileName = utf8Match[1]
+    }
+  } else if (plainMatch?.[1]) {
+    fileName = plainMatch[1]
+  }
+  return { blob: await response.blob(), fileName }
+}
+
 async function authenticatedResponse(path: string, init?: RequestInit) {
   const response = await fetch(buildApiUrl(path), buildRequestInit(init))
 

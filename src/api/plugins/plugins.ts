@@ -1,4 +1,5 @@
 import { installedPluginSnapshot } from '../../features/plugins/updateCounts'
+import type { PluginMarketReleaseAsset } from '../pluginMarket/pluginMarket'
 import type { Plugin } from '../../features/plugins/types'
 import { apiRequest } from '../core/http'
 
@@ -95,6 +96,7 @@ export interface GithubPluginInstallRequest {
   assetUrl: string
   assetName: string
   assetSha256: string
+  nativeAsset?: Pick<PluginMarketReleaseAsset, 'url' | 'digest'>
 }
 
 export interface BackendPlugin {
@@ -222,14 +224,16 @@ export function uploadPluginPackage(file: File) {
 
 export function prepareGithubPluginInstall(
   repository: string,
-  asset: { url: string; name: string; digest: string }
+  asset: Pick<PluginMarketReleaseAsset, 'url' | 'name' | 'digest'>,
+  nativeAsset?: PluginMarketReleaseAsset
 ) {
   const request: GithubPluginInstallRequest = {
     repository,
     includePrerelease: false,
     assetUrl: asset.url,
     assetName: asset.name,
-    assetSha256: asset.digest
+    assetSha256: asset.digest,
+    nativeAsset: nativeAsset && { url: nativeAsset.url, digest: nativeAsset.digest }
   }
 
   return apiRequest<PluginUploadParsedResponse>('/api/v1/plugins/install/github', {

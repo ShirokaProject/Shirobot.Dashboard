@@ -22,6 +22,7 @@ export interface PluginMarketRelease {
   pageUrl: string | null
   downloadCount: number | null
   asset: PluginMarketReleaseAsset | null
+  nativeAsset?: PluginMarketReleaseAsset
 }
 
 export interface PluginMarketHealth {
@@ -50,6 +51,17 @@ export interface MarketplacePlugin {
   name: string
   description: string
   category: string
+  /** Listed as a service provider for other plugins, outside Model filters. */
+  dependencyOnly?: boolean
+  /** Discovery only. [] means general support, omitted means infer from the release ABI. */
+  models?: string[]
+  /** True when models came from ABI reference inference rather than list.json or [BotPlugin]. */
+  modelsInferred?: boolean
+  native?: {
+    rids: string[]
+    sources?: ('nuget' | 'bundled' | 'attachment')[]
+    packages?: string[]
+  }
   authors: PluginMarketAuthor[]
   repository: string
   license: string

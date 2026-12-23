@@ -3,7 +3,7 @@
     <header class="detail-head">
       <div class="detail-title">
         <h2>{{ entry.name }}</h2>
-        <p>{{ entry.authors.join('、') || '未知作者' }}<span class="sep">·</span>{{ entry.platform }}</p>
+        <p>{{ entry.authors.join('、') || '未知作者' }}</p>
       </div>
       <span class="version mono">v{{ entry.version }}</span>
     </header>

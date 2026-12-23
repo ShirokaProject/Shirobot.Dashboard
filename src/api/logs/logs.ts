@@ -62,7 +62,7 @@ export function getLogSources() {
   return apiRequest<LogSourceInfo[]>('/api/v1/logs/sources')
 }
 
-export function getLogStreamUrl() {
+export function getLogStreamUrl(source?: string, tail?: number) {
   const session = getDashboardSession()
   const path = '/api/v1/logs/stream'
 
@@ -71,6 +71,8 @@ export function getLogStreamUrl() {
     ? new URL(path, `${baseUrl.replace(/\/$/, '')}/`)
     : new URL(path, window.location.origin)
 
+  if (source) url.searchParams.set('source', source)
+  if (tail !== undefined) url.searchParams.set('tail', String(tail))
   if (session?.token.trim()) {
     url.searchParams.set('token', session.token.trim())
   }

@@ -515,25 +515,27 @@ for (const plugin of demoPlugins.filter(plugin => plugin.hasUpdate && !demoMarke
   })
 }
 
-// Representative Model and debug entries for the local demo; production uses the release catalog.
-for (const entry of [
+// Representative Model, dependency and debug entries for the local demo.
+for (const { owner, ...entry } of [
   { id: 'telegram-tools', name: 'Telegram Tools', category: 'utility', owner: 'ShirokaProject',
     description: '演示：Telegram 群组管理、消息链接与频道工具。', models: ['Telegram'] },
   { id: 'discord-tools', name: 'Discord Tools', category: 'management', owner: 'ShirokaProject',
     description: '演示：Discord 服务器管理与角色工具。', models: ['Discord'] },
   { id: 'community-bridge', name: 'Community Bridge', category: 'integration', owner: 'Community',
     description: '演示：连接 QQ 与 Telegram 的跨平台消息工具。', models: ['QQ', 'Telegram'] },
+  { id: 'playground', name: 'Playground', category: 'utility', owner: 'ShirokaProject',
+    description: '演示：为 AIChat 等插件提供 playground.exec、playground.run 等沙盒接口。', dependencyOnly: true },
   { id: 'event-inspector', name: 'Event Inspector', category: 'debug', owner: 'ShirokaProject',
     description: '演示：查看通用消息事件与调用结果，辅助插件开发和诊断。', models: [] },
   { id: 'qq-debug', name: 'QQ Debug', category: 'development', owner: 'Community',
-    description: '演示：检查 QQ Model 事件和平台接口。', models: ['QQ'] }
+    description: '演示：检查 QQ 消息事件和平台接口。', models: ['QQ'] }
 ]) {
-  const repository = `https://github.com/${entry.owner}/ShiroBot.Plugin.${entry.id}`
+  const repository = `https://github.com/${owner}/ShiroBot.Plugin.${entry.id}`
+  const models = 'models' in entry ? entry.models : []
   demoMarketplace.plugins.push({
-    id: entry.id, kind: 'plugin', name: entry.name, category: entry.category, description: entry.description,
-    authors: [{ name: entry.owner }], repository, license: 'MIT', deprecated: false,
+    ...entry, kind: 'plugin', authors: [{ name: owner }], repository, license: 'MIT', deprecated: false,
     compatibility: { shirobot: 'unknown', framework: 'net10.0', status: 'verified', abi: {
-      'ShiroBot.SDK': '1.1.0.0', ...Object.fromEntries(entry.models.map(model => [`ShiroBot.Model.${model}`, '1.0.0.0']))
+      'ShiroBot.SDK': '1.1.0.0', ...Object.fromEntries(models.map(model => [`ShiroBot.Model.${model}`, '1.0.0.0']))
     } },
     release: { version: '1.0.0', prerelease: false, publishedAt: '2026-12-01T00:00:00Z',
       pageUrl: `${repository}/releases/tag/v1.0.0`, downloadCount: 120,
@@ -543,6 +545,37 @@ for (const entry of [
 }
 
 const demoPendingGithubInstalls = new Map<string, PluginUploadParsedResponse>()
+
+const demoDataMigrationSummary: {
+  config: { exists: boolean; bytes: number }
+  adapters: { files: number; bytes: number; items: string[] }
+  plugins: { files: number; bytes: number; items: string[] }
+  total_files: number
+  total_bytes: number
+  pending_import: null | {
+    mode: 'replace' | 'merge'
+    preserve_api_config: boolean
+    staged_at: string
+    source_file: string | null
+    has_config: boolean
+    has_adapters: boolean
+    has_plugins: boolean
+    config_files: number
+    adapter_files: number
+    plugin_files: number
+    total_files: number
+    total_bytes: number
+    adapters: string[]
+    plugins: string[]
+  }
+} = {
+  config: { exists: true, bytes: 2480 },
+  adapters: { files: 6, bytes: 1480000, items: ['ShiroBot.Adapter.OneBot'] },
+  plugins: { files: 18, bytes: 4808976, items: ['Echo', 'Admin', 'Schedule', 'AI Chat'] },
+  total_files: 25,
+  total_bytes: 6291456,
+  pending_import: null
+}
 
 function clone<T>(value: T): T {
   return structuredClone(value)
@@ -1176,6 +1209,83 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
   const powerMatch = pathname.match(/^\/api\/v1\/system\/(restart|shutdown)$/)
   if (method === 'POST' && powerMatch) {
     return { ok: true, message: `演示：已发送${powerMatch[1] === 'restart' ? '重启' : '关机'}指令。` } as T
+  }
+
+  if (method === 'GET' && pathname === '/api/v1/system/data/summary') {
+    return clone(demoDataMigrationSummary) as T
+  }
+
+  if (method === 'POST' && pathname === '/api/v1/system/data/import/upload') {
+    return {
+      upload_id: 'demo-upload-001',
+      status: 'parsed',
+      file_name: 'shirobot-backup-demo.zip',
+      size: 2457600,
+      manifest: {
+        format_version: 1,
+        host_version: demoOverview.bot_version,
+        exported_at: new Date().toISOString()
+      },
+      contents: {
+        has_config: true,
+        has_adapters: true,
+        has_plugins: true,
+        config_files: 1,
+        adapter_files: 6,
+        plugin_files: 18,
+        total_files: 25,
+        total_bytes: 6291456,
+        adapters: ['ShiroBot.Adapter.OneBot'],
+        plugins: ['Echo', 'Admin', 'Schedule']
+      },
+      warnings: []
+    } as T
+  }
+
+  const dataImportConfirmMatch = pathname.match(/^\/api\/v1\/system\/data\/import\/([^/]+)\/confirm$/)
+  if (method === 'POST' && dataImportConfirmMatch) {
+    const payload = JSON.parse(String(init?.body ?? '{}')) as {
+      mode?: 'replace' | 'merge'
+      preserve_api_config?: boolean
+      restart?: boolean
+    }
+    const mode: 'replace' | 'merge' = payload.mode === 'merge' ? 'merge' : 'replace'
+    const pending = {
+      mode,
+      preserve_api_config: Boolean(payload.preserve_api_config),
+      staged_at: new Date().toISOString(),
+      source_file: 'shirobot-backup-demo.zip',
+      has_config: true,
+      has_adapters: true,
+      has_plugins: true,
+      config_files: 1,
+      adapter_files: 6,
+      plugin_files: 18,
+      total_files: 25,
+      total_bytes: 6291456,
+      adapters: ['ShiroBot.Adapter.OneBot'],
+      plugins: ['Echo', 'Admin', 'Schedule']
+    }
+    demoDataMigrationSummary.pending_import = pending
+    return {
+      ok: true,
+      staged: true,
+      restarting: Boolean(payload.restart),
+      mode,
+      preserve_api_config: pending.preserve_api_config,
+      pending: clone(pending),
+      message: payload.restart ? '演示：数据迁移包已暂存，正在重启宿主。' : '演示：数据迁移包已暂存，下次重启宿主后生效。'
+    } as T
+  }
+
+  if (method === 'DELETE' && pathname === '/api/v1/system/data/import/pending') {
+    const discarded = demoDataMigrationSummary.pending_import !== null
+    demoDataMigrationSummary.pending_import = null
+    return { ok: true, discarded, message: discarded ? '演示：已取消暂存的数据迁移任务。' : '当前没有待应用的数据迁移任务。' } as T
+  }
+
+  if (method === 'DELETE' && /^\/api\/v1\/system\/data\/import\/[^/]+$/.test(pathname)) {
+    return { ok: true } as T
   }
 
   throw new Error(`Demo endpoint not implemented: ${method} ${pathname}`)

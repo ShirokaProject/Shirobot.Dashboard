@@ -46,7 +46,14 @@
           @select-direct="discoverView = 'direct'"
           @remove-catalog="market.removeSource"
           @add="openAddSource"
-        />
+        >
+          <template #filters>
+            <PlatformFilters
+              v-model="market.activePlatform.value"
+              :filters="discoverView === 'catalog' ? market.platformFilters.value : []"
+            />
+          </template>
+        </SourceRail>
       </div>
 
       <div v-indicator v-swap="tab" class="list-pane panel">
@@ -92,8 +99,8 @@
               >
                 <MdIcon name="expand_more" class="row-icon chevron" :class="{ open: isExpanded(group.package.id) }" />
                 <span class="row-text">
-                  <strong>{{ group.package.name }}</strong>
-                  <small>{{ group.package.platform }} · v{{ group.package.version }}</small>
+                  <strong>{{ group.package.name }} <span class="package-version mono">v{{ group.package.version }}</span></strong>
+                  <PlatformLine :scope="adapterScope(group.package)" />
                 </span>
                 <span class="row-meta">{{ group.instances.length }} 个实例</span>
               </button>
@@ -171,6 +178,7 @@
                 <span class="row-text">
                   <strong>{{ item.entry.name }}</strong>
                   <small>{{ item.repo.owner }}/{{ item.repo.repo }} · {{ repoHostLabel(item.repo) }}</small>
+                  <PlatformLine :scope="adapterScope(item.entry)" />
                 </span>
                 <span class="row-status">
                   <span class="status-dot" :class="directTone(item)" aria-hidden="true"></span>
@@ -223,13 +231,7 @@
           </header>
 
           <div class="list-filters">
-            <div v-indicator:toggle class="button-group" role="radiogroup" aria-label="适配器平台">
-              <button v-for="platform in market.platforms.value" :key="platform" type="button" role="radio"
-                class="md-button compact toggle" :class="{ selected: market.activePlatform.value === platform }"
-                :aria-checked="market.activePlatform.value === platform" @click="market.activePlatform.value = platform">
-                {{ platform }}
-              </button>
-            </div>
+            <span class="platform-summary">{{ activePlatformLabel }} · {{ discoverList.length }} 个适配器</span>
             <div class="sort-select">
               <span>排序</span>
               <el-select v-model="market.activeSort.value" class="sort-control" aria-label="排序方式">
@@ -244,16 +246,17 @@
             <li v-for="entry in discoverList" :key="entry.id">
               <button
                 type="button"
-                class="row"
+                class="row catalog-row"
                 :class="{ selected: selectedEntryId === entry.id }"
                 @click="selectedEntryId = entry.id"
               >
                 <span class="row-text">
                   <strong>{{ entry.name }}</strong>
-                  <small>{{ entry.description || entry.platform }}</small>
+                  <small v-if="entry.description">{{ entry.description }}</small>
                 </span>
                 <span v-if="entry.installedVersion" class="row-status">已安装</span>
                 <span v-else-if="entry.downloadCount !== null" class="row-meta"><MdIcon name="download" />{{ entry.downloadCount }}</span>
+                <PlatformLine :scope="adapterScope(entry)" />
               </button>
             </li>
           </TransitionGroup>
@@ -388,7 +391,9 @@ import { useRoute, useRouter } from 'vue-router'
 import GitHubIcon from '../../components/GitHubIcon.vue'
 import MdIcon from '../../components/MdIcon.vue'
 import SiteIcon from '../../components/SiteIcon.vue'
-import { findAdapterMarketEntry } from '../../features/adapters/market'
+import PlatformFilters from '../../components/PlatformFilters.vue'
+import PlatformLine from '../../components/PlatformLine.vue'
+import { adapterScope, findAdapterMarketEntry } from '../../features/adapters/market'
 import type { AdapterMarketEntry, AdapterStatus } from '../../api'
 import { CUSTOM_MARKET_SOURCES_ENABLED, githubRepoOf, repoHostLabel, type ParsedRepository, type SourceType } from '../../features/plugins/catalogSources'
 import { isInstallableEntry, useAdapterMarketPage, type DirectAdapterEntry } from '../adapterMarket/AdapterMarket'
@@ -547,6 +552,7 @@ function withInstalledVersion(entry: AdapterMarketEntry): AdapterMarketEntry {
 }
 const discoverList = computed(() => market.filtered.value.map(withInstalledVersion)
   .sort((a, b) => Number(Boolean(a.installedVersion)) - Number(Boolean(b.installedVersion))))
+const activePlatformLabel = computed(() => market.platformFilters.value.find(filter => filter.id === market.activePlatform.value)?.label)
 const discoverEmptyText = computed(() => market.entries.value.length ? '没有匹配的适配器' : '这个源暂无适配器')
 
 const configOpen = ref(false)
@@ -661,6 +667,12 @@ watch(() => market.message.value, text => toast(text, market.messageType.value, 
 <style scoped src="../plugins/PluginsHub.css"></style>
 <style scoped src="../plugin/components/PluginUploadDialog.css"></style>
 <style scoped>
+.platform-summary,
+.package-version {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+
 .instance-intro {
   margin: 0 0 var(--md-space-4);
   color: var(--md-sys-color-on-surface-variant);

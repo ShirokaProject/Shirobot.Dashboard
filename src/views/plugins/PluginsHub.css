@@ -1,6 +1,6 @@
 /*
  * 插件: one page, two tabs (已安装 / 发现), same list-detail layout for both.
- * Lists are for scanning (name + one line), the detail pane holds everything else.
+ * Rows show a summary and platform support. The detail pane holds the full metadata.
  */
 /*
  * The hub fills the content area, up to a cap that only very wide screens reach. Extra width
@@ -8,6 +8,7 @@
  * (see .row-cols), rather than to empty margins or an ever-wider detail pane.
  */
 .hub {
+  container: hub / inline-size;
   display: flex;
   width: min(100%, 1600px);
   margin-inline: auto;
@@ -117,6 +118,7 @@
 }
 
 .rail-pane {
+  container: source-rail / inline-size;
   padding: var(--md-space-5) var(--md-space-3);
   border-bottom-left-radius: var(--corner-outer);
 }
@@ -221,7 +223,8 @@
   font: var(--md-sys-typescale-label-medium);
 }
 
-.list-label + .rows + .list-label {
+.list-label + .rows + .list-label,
+.list-group + .list-label {
   margin-top: var(--md-space-6);
 }
 
@@ -264,6 +267,15 @@
 
 .row:hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+}
+
+.catalog-row {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+
+.catalog-row .scope-line {
+  flex-basis: 100%;
 }
 
 .row.selected {
@@ -449,6 +461,10 @@
   background: var(--app-toggle);
 }
 
+.list-filters .button-group:has(button:nth-of-type(6)) .md-button.compact {
+  padding-inline: var(--md-space-2);
+}
+
 .list-filters .button-group.has-indicator.is-toggle > button:first-of-type {
   border-top-left-radius: var(--md-sys-shape-corner-full);
   border-bottom-left-radius: var(--md-sys-shape-corner-full);
@@ -535,6 +551,27 @@
 }
 
 /* ---------- responsive ---------- */
+
+/* The navigation drawer can take up to a third of a tablet's viewport. */
+@media (min-width: 1024px) {
+  @container hub (width < 940px) {
+    .hub-body.with-rail {
+      grid-template-columns: minmax(0, 1fr) minmax(300px, 40%);
+      grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .rail-pane {
+      grid-column: 1 / -1;
+      max-height: 180px;
+      padding-block: var(--md-space-2);
+      border-bottom-left-radius: var(--corner-inner);
+    }
+
+    .with-rail .list-pane {
+      border-bottom-left-radius: var(--corner-outer);
+    }
+  }
+}
 
 @media (max-width: 1023px) {
   .hub-body,

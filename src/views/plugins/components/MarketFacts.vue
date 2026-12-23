@@ -10,10 +10,20 @@
       <div v-else><dt><MdIcon name="code" />仓库</dt><dd>未声明</dd></div>
     </template>
     <template v-if="plugin">
-      <!-- Rows without a value are omitted rather than shown as dashes -->
+      <template v-if="native">
+        <div>
+          <dt><MdIcon name="memory" />原生依赖</dt>
+          <dd>{{ native.sources }}<p v-if="native.packages" class="package-names">{{ native.packages }}</p></dd>
+        </div>
+        <div>
+          <dt><MdIcon name="computer" />支持系统</dt>
+          <dd><p v-for="system in native.systems" :key="system">{{ system }}</p></dd>
+        </div>
+      </template>
       <div v-if="plugin.release.downloadCount !== null"><dt><MdIcon name="download" />下载</dt><dd>{{ plugin.release.downloadCount.toLocaleString() }} 次</dd></div>
       <div v-if="plugin.release.publishedAt"><dt><MdIcon name="calendar_today" />发布</dt><dd>{{ publishedAt }}</dd></div>
       <div v-if="plugin.license"><dt><MdIcon name="balance" />许可证</dt><dd>{{ formatLicense(plugin.license) }}</dd></div>
+      <div><dt><MdIcon :name="plugin.dependencyOnly ? 'extension' : 'computer'" />{{ scope.label }}</dt><dd :title="scope.hintTitle">{{ scope.text }}</dd></div>
       <div v-if="compatibility !== '—'"><dt><MdIcon name="extension" />兼容要求</dt><dd class="mono" title="新版目录从发布 DLL 静态提取 API 和 ABI 要求，不代表运行测试；实际加载仍由宿主检查。">{{ compatibility }}</dd></div>
       <RepositoryFact v-if="!pluginId" :repository="plugin.repository" />
     </template>
@@ -21,12 +31,14 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import MdIcon from '../../../components/MdIcon.vue'
 import RepositoryFact from './RepositoryFact.vue'
 import type { MarketplacePlugin } from '../../../api'
 import { formatLicense } from '../../../features/plugins/formatCompatibility'
+import { nativeInfo, pluginScope } from '../../../features/plugins/marketCatalog'
 
-defineProps<{
+const props = defineProps<{
   plugin: MarketplacePlugin | null
   publishedAt: string
   compatibility: string
@@ -38,6 +50,26 @@ defineProps<{
   priority?: number
   permissions?: string[]
 }>()
+
+const scope = computed(() => pluginScope(props.plugin))
+const native = computed(() => nativeInfo(props.plugin))
 </script>
 
-<style scoped src="./detail.css"></style>
+<style scoped src="./detail.css">
+.package-names {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+</style>
+
+<style scoped>
+.facts dd p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.package-names {
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-small);
+}
+</style>

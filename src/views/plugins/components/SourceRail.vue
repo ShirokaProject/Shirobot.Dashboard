@@ -2,20 +2,20 @@
   <nav v-indicator class="rail" :aria-label="`${noun}源`">
     <h3>{{ noun }}目录</h3>
     <ul class="rail-list">
-      <li v-for="source in sources" :key="source.id">
+      <li v-for="{ source, group, selected } in rows" :key="group?.id ?? source.id">
         <button
           type="button"
           class="rail-item"
-          :class="{ selected: view === 'catalog' && source.id === activeSourceId && (!source.builtIn || !pluginGroup || pluginGroup === 'official') }"
-          :aria-current="view === 'catalog' && source.id === activeSourceId && (!source.builtIn || !pluginGroup || pluginGroup === 'official') ? 'true' : undefined"
-          @click="emit('selectCatalog', source.id)"
+          :class="{ selected }"
+          :aria-current="selected ? 'true' : undefined"
+          @click="emit('selectCatalog', source.id, group?.id)"
         >
-          <MdIcon :name="source.builtIn ? 'verified' : 'folder'" class="rail-icon" />
+          <MdIcon :name="group?.icon ?? (source.builtIn ? 'verified' : 'folder')" class="rail-icon" />
           <span class="rail-text">
-            <strong>{{ source.builtIn && pluginGroup ? '官方插件' : source.name }}</strong>
-            <small>{{ source.builtIn ? (pluginGroup ? 'ShirokaProject' : '官方收录') : source.url }}</small>
+            <strong>{{ group?.label ?? source.name }}</strong>
+            <small>{{ group?.description ?? (source.builtIn ? '官方收录' : source.url) }}</small>
           </span>
-          <span v-if="source.builtIn && pluginCounts" class="rail-count">{{ pluginCounts.official }}</span>
+          <span v-if="group && pluginCounts" class="rail-count">{{ pluginCounts[group.id] }}</span>
         </button>
         <button
           v-if="!source.builtIn"
@@ -26,22 +26,6 @@
           @click="emit('removeCatalog', source.id)"
         >
           <MdIcon name="close" />
-        </button>
-      </li>
-      <li v-if="pluginGroup">
-        <button type="button" class="rail-item" :class="{ selected: view === 'catalog' && pluginGroup === 'third-party' }"
-          :aria-current="view === 'catalog' && pluginGroup === 'third-party' ? 'true' : undefined" @click="emit('selectThirdParty')">
-          <MdIcon name="folder" class="rail-icon" />
-          <span class="rail-text"><strong>第三方插件</strong><small>社区开发者</small></span>
-          <span v-if="pluginCounts" class="rail-count">{{ pluginCounts['third-party'] }}</span>
-        </button>
-      </li>
-      <li v-if="pluginGroup">
-        <button type="button" class="rail-item" :class="{ selected: view === 'catalog' && pluginGroup === 'debug' }"
-          :aria-current="view === 'catalog' && pluginGroup === 'debug' ? 'true' : undefined" @click="emit('selectDebug')">
-          <MdIcon name="code" class="rail-icon" />
-          <span class="rail-text"><strong>Debug 插件</strong><small>开发与调试工具</small></span>
-          <span v-if="pluginCounts" class="rail-count">{{ pluginCounts.debug }}</span>
         </button>
       </li>
     </ul>
@@ -76,30 +60,35 @@
 </template>
 
 <script setup lang="ts">
+import { computed } from 'vue'
 import { vIndicator } from '../../../features/motion'
 import MdIcon from '../../../components/MdIcon.vue'
 import { CUSTOM_MARKET_SOURCES_ENABLED, type CatalogSource, type SourceType } from '../../../features/plugins/catalogSources'
-import type { PluginCatalogGroup } from '../../../features/plugins/marketCatalog'
+import { pluginCatalogGroups, type PluginCatalogGroup } from '../../../features/plugins/marketCatalog'
 
-withDefaults(defineProps<{
+const props = withDefaults(defineProps<{
   sources: CatalogSource[]
   activeSourceId: string
   view: 'catalog' | 'direct'
   directCount: number
-  /** What the sources hold: 插件 or Adapter */
   pluginGroup?: PluginCatalogGroup
   pluginCounts?: Record<PluginCatalogGroup, number>
   noun?: string
 }>(), { noun: '插件' })
 
 const emit = defineEmits<{
-  selectCatalog: [id: string]
-  selectThirdParty: []
-  selectDebug: []
+  selectCatalog: [id: string, group?: PluginCatalogGroup]
   selectDirect: []
   removeCatalog: [id: string]
   add: [type: SourceType]
 }>()
+
+// Only the built-in plugin catalog has groups. Adapters and custom sources have one row each.
+const rows = computed(() => props.sources.flatMap(source => {
+  const groups = source.builtIn && props.pluginGroup ? pluginCatalogGroups : [null]
+  const active = props.view === 'catalog' && source.id === props.activeSourceId
+  return groups.map(group => ({ source, group, selected: active && (!group || group.id === props.pluginGroup) }))
+}))
 </script>
 
 <style scoped>
@@ -256,10 +245,10 @@ h3 ~ h3 {
   background: color-mix(in srgb, var(--app-accent) var(--md-sys-state-hover-opacity), transparent);
 }
 
-@media (max-width: 1023px) {
+@container source-rail (width > 216px) {
   .rail-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(140px, 100%), 1fr));
   }
 }
 </style>

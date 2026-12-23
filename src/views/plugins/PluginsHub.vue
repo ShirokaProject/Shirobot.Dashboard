@@ -42,8 +42,6 @@
           :view="discoverView"
           :plugin-group="pluginGroup"
           :plugin-counts="catalogCounts"
-          @select-third-party="selectThirdParty"
-          @select-debug="selectDebug"
           :direct-count="market.directEntries.value.length"
           @select-catalog="selectCatalog"
           @select-direct="discoverView = 'direct'"
@@ -51,7 +49,7 @@
           @add="openAddSource"
         >
           <template #filters>
-            <ModelFilters v-if="discoverView === 'catalog'" v-model="modelFilter" :filters="modelFilters" />
+            <PlatformFilters v-model="modelFilter" :filters="discoverView === 'catalog' ? modelFilters : []" />
           </template>
         </SourceRail>
       </div>
@@ -71,54 +69,75 @@
           />
 
           <Transition :css="false" @enter="rowEnter" @leave="rowLeave">
-            <div v-if="attention.length" class="list-group">
-              <h3 class="list-label">需要处理<span>{{ attention.length }}</span></h3>
+            <div v-if="attentionList.length" class="list-group">
+              <h3 class="list-label">需要处理<span>{{ attentionList.length }}</span></h3>
               <TransitionGroup tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-                <li v-for="item in attention" :key="`attention-${item.plugin.id}`">
-                  <!-- Shortcut rows: selecting one highlights the plugin in 全部 below, not here -->
-                  <button type="button" class="row" @click="installed.selectPlugin(item.plugin)">
-                    <MdIcon :name="item.kind === 'error' ? 'error' : 'arrow_upward'" :class="['row-icon', item.kind]" />
+                <li v-for="{ plugin, entry, kind, reason } in attentionList" :key="plugin.id">
+                  <button
+                    type="button"
+                    class="row"
+                    :class="{ selected: installed.selectedPlugin.value?.id === plugin.id }"
+                    @click="installed.selectPlugin(plugin)"
+                  >
+                    <MdIcon :name="kind === 'error' ? 'error' : 'arrow_upward'" :class="['row-icon', kind]" />
                     <span class="row-text">
-                      <strong>{{ item.plugin.name }}</strong>
-                      <small>{{ item.reason }}</small>
+                      <strong>{{ plugin.name }}</strong>
+                      <small>{{ reason }}</small>
+                      <PluginScopeLine :plugin="entry" />
+                    </span>
+                    <span class="row-cols" aria-hidden="true">
+                      <span class="row-col">{{ plugin.category }}</span>
+                      <span class="row-col mono">
+                        v{{ plugin.version }}<span v-if="plugin.hasUpdate" class="row-col-update"> → {{ plugin.latestVersion }}</span>
+                      </span>
                     </span>
                   </button>
+                  <el-switch
+                    class="row-switch"
+                    :model-value="plugin.status === 'enabled'"
+                    :disabled="installed.isPluginToggleLocked(plugin)"
+                    :aria-label="`${plugin.status === 'enabled' ? '停用' : '启用'} ${plugin.name}`"
+                    @change="(value: string | number | boolean) => installed.togglePlugin(plugin, Boolean(value))"
+                  />
                 </li>
               </TransitionGroup>
             </div>
           </Transition>
 
-          <h3 class="list-label">全部<span>{{ installedList.length }}</span></h3>
-          <TransitionGroup v-if="installedList.length" tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-            <li v-for="plugin in installedList" :key="plugin.id">
-              <button
-                type="button"
-                class="row"
-                :class="{ selected: installed.selectedPlugin.value?.id === plugin.id }"
-                @click="installed.selectPlugin(plugin)"
-              >
-                <span class="row-text">
-                  <strong>{{ plugin.name }}</strong>
-                  <small>{{ plugin.description }}</small>
-                </span>
-                <!-- Shown once the list is wide enough to carry them; aligned across rows -->
-                <span class="row-cols" aria-hidden="true">
-                  <span class="row-col">{{ plugin.category }}</span>
-                  <span class="row-col mono">
-                    v{{ plugin.version }}<span v-if="plugin.hasUpdate" class="row-col-update"> → {{ plugin.latestVersion }}</span>
+          <template v-if="regularList.length">
+            <h3 class="list-label">{{ attentionList.length ? '其他' : '全部' }}<span>{{ regularList.length }}</span></h3>
+            <TransitionGroup tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
+              <li v-for="{ plugin, entry } in regularList" :key="plugin.id">
+                <button
+                  type="button"
+                  class="row"
+                  :class="{ selected: installed.selectedPlugin.value?.id === plugin.id }"
+                  @click="installed.selectPlugin(plugin)"
+                >
+                  <span class="row-text">
+                    <strong>{{ plugin.name }}</strong>
+                    <small>{{ plugin.description }}</small>
+                    <PluginScopeLine :plugin="entry" />
                   </span>
-                </span>
-              </button>
-              <el-switch
-                class="row-switch"
-                :model-value="plugin.status === 'enabled'"
-                :disabled="installed.isPluginToggleLocked(plugin)"
-                :aria-label="`${plugin.status === 'enabled' ? '停用' : '启用'} ${plugin.name}`"
-                @change="(value: string | number | boolean) => installed.togglePlugin(plugin, Boolean(value))"
-              />
-            </li>
-          </TransitionGroup>
-          <div v-else class="list-empty">
+                  <!-- Shown once the list is wide enough to carry them; aligned across rows -->
+                  <span class="row-cols" aria-hidden="true">
+                    <span class="row-col">{{ plugin.category }}</span>
+                    <span class="row-col mono">
+                      v{{ plugin.version }}<span v-if="plugin.hasUpdate" class="row-col-update"> → {{ plugin.latestVersion }}</span>
+                    </span>
+                  </span>
+                </button>
+                <el-switch
+                  class="row-switch"
+                  :model-value="plugin.status === 'enabled'"
+                  :disabled="installed.isPluginToggleLocked(plugin)"
+                  :aria-label="`${plugin.status === 'enabled' ? '停用' : '启用'} ${plugin.name}`"
+                  @change="(value: string | number | boolean) => installed.togglePlugin(plugin, Boolean(value))"
+                />
+              </li>
+            </TransitionGroup>
+          </template>
+          <div v-else-if="!installedList.length" class="list-empty">
             <MdIcon name="extension" />
             <strong>{{ keyword ? '没有匹配的插件' : '还没有安装插件' }}</strong>
             <button v-if="!keyword" type="button" class="md-button text" @click="setTab('discover')">去发现插件</button>
@@ -158,6 +177,7 @@
                 <span class="row-text">
                   <strong>{{ entry.plugin.name }}</strong>
                   <small>{{ entry.repo.owner }}/{{ entry.repo.repo }} · {{ repoHostLabel(entry.repo) }}</small>
+                  <PluginScopeLine :plugin="entry.plugin" />
                 </span>
                 <span class="row-status" :class="directTone(entry)">
                   <span class="status-dot" :class="directTone(entry)" aria-hidden="true"></span>
@@ -195,7 +215,7 @@
                 rel="noopener noreferrer"
               ><GitHubIcon /><span>{{ sourceRepo }}</span></a>
               <small v-else>{{ market.sourceRepository.value || catalogDescription }}</small>
-              <small>{{ activeModelFilter?.label }} · {{ discoverList.length }} 个插件</small>
+              <small><template v-if="activeModelFilter">{{ activeModelFilter.label }} · </template>{{ discoverList.length }} 个插件</small>
             </div>
             <span v-if="market.marketplacePlugins.value.length" class="list-head-time">更新于 {{ market.generatedAt.value }}</span>
             <button
@@ -239,7 +259,7 @@
             <li v-for="plugin in discoverList" :key="plugin.id">
               <button
                 type="button"
-                class="row"
+                class="row catalog-row"
                 :class="{ selected: market.selectedPlugin.value?.id === plugin.id }"
                 @click="market.selectedPlugin.value = plugin"
               >
@@ -249,6 +269,7 @@
                 </span>
                 <span v-if="plugin.installed" class="row-status">已安装</span>
                 <span v-else class="row-meta"><MdIcon name="download" />{{ market.formatDownloads(plugin.release.downloadCount) }}</span>
+                <PluginScopeLine :plugin="plugin" />
               </button>
             </li>
           </TransitionGroup>
@@ -269,6 +290,7 @@
           :published-at="installedMarketPlugin ? market.formatDate(installedMarketPlugin.release.publishedAt) : ''"
           :compatibility="installedMarketPlugin ? market.formatCompatibility(installedMarketPlugin) : '—'"
           :status-text="installed.statusText"
+          :toggle-locked="selectedInstalledPlugin ? installed.isPluginToggleLocked(selectedInstalledPlugin) : true"
           :actions="installed.pluginActions.value"
           :actions-loading="installed.pluginActionsLoading.value"
           :actions-error="installed.pluginActionsError.value"
@@ -276,6 +298,7 @@
           :host-operation="market.preparingPluginId.value ? 'update' : installed.hostOperation.value"
           :can-update="Boolean(installedMarketPlugin && market.canInstallPlugin(installedMarketPlugin))"
           @open-config="openConfig"
+          @retry="installed.togglePlugin($event, true)"
           @action="installed.executePluginAction"
           @update="preparePluginUpdate"
           @delete="installed.deletePlugin"
@@ -368,8 +391,11 @@ import {
   type SourceType
 } from '../../features/plugins/catalogSources'
 import type { Plugin } from '../../features/plugins/types'
-import { findPluginMarketEntry, withPluginUpdate } from '../../features/plugins/updates'
-import { matchesCatalogGroup, matchesPluginModel, pluginModelFilters, type PluginCatalogGroup } from '../../features/plugins/marketCatalog'
+import { findPluginMarketEntry, withMarketRelease, withPluginUpdate } from '../../features/plugins/updates'
+import {
+  matchesCatalogGroup, matchesPluginModel, pluginCatalogGroups, pluginModelFilters, pluginCategories,
+  type PluginCatalogGroup
+} from '../../features/plugins/marketCatalog'
 import PluginUploadDialog from '../plugin/components/PluginUploadDialog.vue'
 import { usePluginsPage } from '../plugin/Plugins'
 import { usePluginMarketPage, type DirectEntry } from '../pluginMarket/PluginMarket'
@@ -378,7 +404,8 @@ import AddSourceDialog from './components/AddSourceDialog.vue'
 import InstalledDetail from './components/InstalledDetail.vue'
 import MarketDetail from './components/MarketDetail.vue'
 import SourceRail from './components/SourceRail.vue'
-import ModelFilters from './components/ModelFilters.vue'
+import PlatformFilters from '../../components/PlatformFilters.vue'
+import PluginScopeLine from './components/PluginScopeLine.vue'
 
 type HubTab = 'installed' | 'discover'
 
@@ -411,7 +438,10 @@ const marketEntries = computed(() => [
   ...market.marketplacePlugins.value,
   ...market.directEntries.value.map(entry => entry.plugin)
 ])
-const installedList = computed(() => installed.filteredInstalled.value.map(plugin => withPluginUpdate(plugin, marketEntries.value)))
+const installedList = computed(() => installed.filteredInstalled.value.map(plugin => {
+  const entry = findPluginMarketEntry(plugin, marketEntries.value)
+  return { plugin: withMarketRelease(plugin, entry), entry }
+}))
 // Over every installed plugin, not just the ones the search shows
 const pluginUpdateCount = computed(() => installed.installedPlugins.value
   .filter(plugin => withPluginUpdate(plugin, marketEntries.value).hasUpdate).length)
@@ -442,17 +472,20 @@ function updateAllPlugins() {
 
 // Keep the selected market sort within each group, with installed plugins last.
 const pluginGroup = ref<PluginCatalogGroup>('official')
+const activeGroup = computed(() => market.activeSource.value.builtIn
+  ? pluginCatalogGroups.find(group => group.id === pluginGroup.value)
+  : undefined)
 const modelFilter = ref('all')
 const catalogCounts = computed(() => Object.fromEntries(
-  (['official', 'third-party', 'debug'] as const).map(group =>
-    [group, market.marketplacePlugins.value.filter(plugin => matchesCatalogGroup(plugin, group)).length])
+  pluginCatalogGroups.map(({ id }) =>
+    [id, market.marketplacePlugins.value.filter(plugin => matchesCatalogGroup(plugin, id)).length])
 ) as Record<PluginCatalogGroup, number>)
 const catalogPlugins = computed(() => market.marketplacePlugins.value.filter(plugin =>
   !market.activeSource.value.builtIn || matchesCatalogGroup(plugin, pluginGroup.value)))
-const modelFilters = computed(() => pluginModelFilters(catalogPlugins.value))
+const modelFilters = computed(() => activeGroup.value?.id === 'dependency' ? [] : pluginModelFilters(catalogPlugins.value))
 const activeModelFilter = computed(() => modelFilters.value.find(filter => filter.id === modelFilter.value))
-const catalogCategories = computed(() => ['全部', ...new Set(catalogPlugins.value
-  .filter(plugin => matchesPluginModel(plugin, modelFilter.value)).map(plugin => plugin.category).filter(Boolean))])
+const catalogCategories = computed(() => pluginCategories(catalogPlugins.value
+  .filter(plugin => matchesPluginModel(plugin, modelFilter.value))))
 watch(catalogCategories, categories => {
   if (!categories.includes(market.activeCategory.value)) market.activeCategory.value = '全部'
 })
@@ -467,9 +500,9 @@ const discoverList = computed(() => market.filteredPlugins.value
 const discoverEmptyText = computed(() => {
   const total = market.marketplacePlugins.value.length
   if (!total) return '这个源暂无插件'
-  if (!catalogPlugins.value.length) return pluginGroup.value === 'debug' ? '目录中暂未收录 Debug 插件' : '这个目录暂无插件'
+  if (!catalogPlugins.value.length) return activeGroup.value ? `目录中暂未收录${activeGroup.value.label}` : '这个目录暂无插件'
   if (!market.keyword.value && market.activeCategory.value === '全部')
-    return '当前 Model 下暂无插件'
+    return '当前平台下暂无插件'
   return '没有匹配的插件'
 })
 
@@ -478,12 +511,25 @@ const tabs = computed(() => [
   { key: 'discover' as const, label: '发现', count: market.marketplacePlugins.value.length }
 ])
 
-const attention = computed(() => installed.installedPlugins.value.map(plugin => withPluginUpdate(plugin, marketEntries.value)).flatMap(plugin => {
-  const items: Array<{ plugin: Plugin; kind: 'error' | 'update'; reason: string }> = []
-  if (plugin.status === 'error') items.push({ plugin, kind: 'error', reason: plugin.errorMessage || '加载失败' })
-  else if (plugin.hasUpdate) items.push({ plugin, kind: 'update', reason: `可更新到 v${plugin.latestVersion}` })
+type AttentionPluginItem = {
+  plugin: Plugin
+  entry: (typeof installedList.value)[number]['entry']
+  kind: 'error' | 'update'
+  reason: string
+}
+
+const attentionList = computed<AttentionPluginItem[]>(() => installedList.value.flatMap(({ plugin, entry }) => {
+  const items: AttentionPluginItem[] = []
+  if (plugin.status === 'error') {
+    items.push({ plugin, entry, kind: 'error', reason: plugin.errorMessage || '加载失败' })
+  } else if (plugin.hasUpdate) {
+    items.push({ plugin, entry, kind: 'update', reason: `可更新到 v${plugin.latestVersion}` })
+  }
   return items
-}))
+}).sort((left, right) => Number(left.kind !== 'error') - Number(right.kind !== 'error')))
+
+const attentionIds = computed(() => new Set(attentionList.value.map(item => item.plugin.id)))
+const regularList = computed(() => installedList.value.filter(item => !attentionIds.value.has(item.plugin.id)))
 
 // ---------- 已安装: config workspace ----------
 
@@ -514,30 +560,12 @@ const discoverView = ref<'catalog' | 'direct'>('catalog')
 const addSourceOpen = ref(false)
 const addSourceType = ref<SourceType>('repo')
 
-function selectCatalog(id: string) {
+function selectCatalog(id: string, group: PluginCatalogGroup = 'official') {
   discoverView.value = 'catalog'
-  pluginGroup.value = 'official'
+  pluginGroup.value = group
   modelFilter.value = 'all'
   market.activeCategory.value = '全部'
   market.selectSource(id)
-}
-
-function selectThirdParty() {
-  const builtIn = market.sources.value.find(source => source.builtIn)
-  if (builtIn) market.selectSource(builtIn.id)
-  discoverView.value = 'catalog'
-  pluginGroup.value = 'third-party'
-  modelFilter.value = 'all'
-  market.activeCategory.value = '全部'
-}
-
-function selectDebug() {
-  const builtIn = market.sources.value.find(source => source.builtIn)
-  if (builtIn) market.selectSource(builtIn.id)
-  discoverView.value = 'catalog'
-  pluginGroup.value = 'debug'
-  modelFilter.value = 'all'
-  market.activeCategory.value = '全部'
 }
 
 function openAddSource(type: SourceType) {
@@ -557,11 +585,10 @@ function addCatalog(name: string, url: string) {
 }
 
 const sourceRepo = computed(() => githubRepoOf(market.sourceRepository.value))
-const catalogTitle = computed(() => market.activeSource.value.builtIn
-  ? { official: '官方插件', 'third-party': '第三方插件', debug: 'Debug 插件' }[pluginGroup.value]
-  : market.activeSource.value.name)
+const catalogTitle = computed(() => activeGroup.value?.label ?? market.activeSource.value.name)
 const catalogDescription = computed(() => {
   if (!market.activeSource.value.builtIn) return '自定义目录'
+  if (pluginGroup.value === 'dependency') return '供其他插件调用的服务与接口'
   if (pluginGroup.value === 'debug') return '用于开发、诊断与验证的插件'
   return pluginGroup.value === 'official' ? 'ShirokaProject 官方维护的插件' : '社区开发者发布的插件，安装前请确认来源'
 })

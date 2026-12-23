@@ -11,11 +11,24 @@
 
     <!-- Updates remain available when the old plugin is disabled or fails to load. -->
     <div v-if="plugin.status === 'error'" class="notice">
-      <MdIcon name="error" class="notice-icon error" />
+      <MdIcon :name="needsHostUpdate ? 'arrow_upward' : 'error'" :class="['notice-icon', needsHostUpdate ? 'accent' : 'error']" />
       <div>
-        <strong>插件出错</strong>
-        <span>{{ plugin.errorMessage || '加载失败，请查看运行日志。' }}</span>
+        <strong>{{ needsHostUpdate ? '请更新 ShiroBot' : '插件出错' }}</strong>
+        <span>{{ plugin.errorMessage || '加载失败。替换插件文件后，可以在这里重试加载。' }}</span>
       </div>
+      <button
+        v-if="needsHostUpdate"
+        type="button"
+        class="md-button filled compact"
+        @click="openHostUpdate"
+      >去更新</button>
+      <button
+        v-else
+        type="button"
+        class="md-button tonal compact"
+        :disabled="toggleLocked"
+        @click="emit('retry', plugin)"
+      >重试加载</button>
     </div>
     <div v-if="plugin.hasUpdate" class="notice">
       <MdIcon name="arrow_upward" class="notice-icon accent" />
@@ -90,7 +103,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { routerKey } from 'vue-router'
 import MdIcon from '../../../components/MdIcon.vue'
 import MarketFacts from './MarketFacts.vue'
 import AutoUpdateItemSwitch from '../../../components/AutoUpdateItemSwitch.vue'
@@ -106,6 +120,7 @@ const props = defineProps<{
   publishedAt: string
   compatibility: string
   statusText: (status: PluginStatus) => string
+  toggleLocked: boolean
   actions: PluginActionDefinition[]
   actionsLoading: boolean
   actionsError: string
@@ -116,12 +131,35 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   openConfig: [plugin: Plugin]
+  retry: [plugin: Plugin]
   action: [plugin: Plugin, action: PluginActionDefinition]
   update: [plugin: Plugin]
   delete: [plugin: Plugin]
 }>()
 
+const router = inject(routerKey, null)
 const extraActions = computed(() => props.actions.filter(action => !HOST_ACTION_IDS.has(action.id.toLowerCase())))
+const needsHostUpdate = computed(() => {
+  const message = props.plugin?.errorMessage ?? ''
+  if (!message) return false
+  if (message.includes('请更新 ShiroBot')) return true
+  if (/需要\s+shirobot\.(?:sdk|model\.[a-z0-9._-]+)\s*>=\s*\S+/i.test(message)) return true
+  const conflict = /Shared assembly conflict for ShiroBot\.(?:SDK|Model\.[A-Za-z0-9._-]+):[^,]*Version=(\d+\.\d+\.\d+\.\d+)[^,]*,\s*but[^,]*Version=(\d+\.\d+\.\d+\.\d+)/i.exec(message)
+  if (conflict) {
+    const loaded = conflict[1]!.split('.').map(Number)
+    const requested = conflict[2]!.split('.').map(Number)
+    if (loaded[0] === requested[0]) {
+      for (let i = 1; i < 4; i++) {
+        if ((loaded[i] ?? 0) !== (requested[i] ?? 0)) return (loaded[i] ?? 0) < (requested[i] ?? 0)
+      }
+    }
+  }
+  return false
+})
+
+function openHostUpdate() {
+  void router?.push('/about')
+}
 </script>
 
 <style scoped src="./detail.css"></style>

@@ -1,6 +1,6 @@
 import { hostUpdateSnapshot } from '../../features/plugins/updateCounts'
 import { isDemoMode } from '../../auth/session'
-import { apiRequest } from '../core/http'
+import { apiFileDownloadRequest, apiRequest } from '../core/http'
 
 export type HostPowerAction = 'restart' | 'shutdown'
 
@@ -76,4 +76,141 @@ export interface RestartNoticeResponse {
 
 export function getRestartNotice(scope: 'plugin' | 'adapter', signal?: AbortSignal) {
   return apiRequest<RestartNoticeResponse>(`/api/v1/restart-notice?scope=${scope}`, { signal })
+}
+
+export type DataImportMode = 'replace' | 'merge'
+
+export interface PendingDataImportInfo {
+  mode: DataImportMode
+  preserve_api_config: boolean
+  staged_at: string
+  source_file: string | null
+  has_config: boolean
+  has_adapters: boolean
+  has_plugins: boolean
+  config_files: number
+  adapter_files: number
+  plugin_files: number
+  total_files: number
+  total_bytes: number
+  adapters: string[]
+  plugins: string[]
+}
+
+export interface DataMigrationSummaryResponse {
+  config: {
+    exists: boolean
+    bytes: number
+  }
+  adapters: {
+    files: number
+    bytes: number
+    items: string[]
+  }
+  plugins: {
+    files: number
+    bytes: number
+    items: string[]
+  }
+  total_files: number
+  total_bytes: number
+  pending_import: PendingDataImportInfo | null
+}
+
+export interface DataExportQuery {
+  config: boolean
+  adapters: boolean
+  plugins: boolean
+}
+
+export interface DataImportPreviewResponse {
+  upload_id: string
+  status: string
+  file_name: string
+  size: number
+  manifest: {
+    format_version: number
+    host_version: string
+    exported_at: string
+  } | null
+  contents: {
+    has_config: boolean
+    has_adapters: boolean
+    has_plugins: boolean
+    config_files: number
+    adapter_files: number
+    plugin_files: number
+    total_files: number
+    total_bytes: number
+    adapters: string[]
+    plugins: string[]
+  }
+  warnings: string[]
+}
+
+export interface DataImportConfirmRequest {
+  mode: DataImportMode
+  preserve_api_config: boolean
+  restart: boolean
+}
+
+export interface DataImportConfirmResponse {
+  ok: boolean
+  staged: boolean
+  restarting: boolean
+  mode: DataImportMode
+  preserve_api_config: boolean
+  pending: PendingDataImportInfo
+  message: string
+}
+
+export interface DiscardPendingDataImportResponse {
+  ok: boolean
+  discarded: boolean
+  message: string
+}
+
+export function getDataMigrationSummary() {
+  return apiRequest<DataMigrationSummaryResponse>('/api/v1/system/data/summary')
+}
+
+export function exportHostData(options: DataExportQuery) {
+  const params = new URLSearchParams({
+    config: String(options.config),
+    adapters: String(options.adapters),
+    plugins: String(options.plugins)
+  })
+  const pad = (value: number) => String(value).padStart(2, '0')
+  const now = new Date()
+  const fallback = `shirobot-backup-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.zip`
+  return apiFileDownloadRequest(`/api/v1/system/data/export?${params.toString()}`, fallback)
+}
+
+export function uploadDataImportArchive(file: File) {
+  const form = new FormData()
+  form.append('file', file, file.name)
+  return apiRequest<DataImportPreviewResponse>('/api/v1/system/data/import/upload', {
+    method: 'POST',
+    body: form
+  })
+}
+
+export function confirmDataImport(uploadId: string, request: DataImportConfirmRequest) {
+  return apiRequest<DataImportConfirmResponse>(`/api/v1/system/data/import/${encodeURIComponent(uploadId)}/confirm`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(request)
+  })
+}
+
+export function discardDataImportUpload(uploadId: string) {
+  return apiRequest<{ ok: boolean }>(`/api/v1/system/data/import/${encodeURIComponent(uploadId)}`, {
+    method: 'DELETE'
+  })
+}
+
+export function discardPendingDataImport() {
+  return apiRequest<DiscardPendingDataImportResponse>('/api/v1/system/data/import/pending', {
+    method: 'DELETE'
+  })
 }

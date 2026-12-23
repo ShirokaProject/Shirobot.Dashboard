@@ -5,6 +5,8 @@ import type { ConfigField, ConfigGroup } from '../pluginConfig/usePluginConfig'
 import type { PluginConfigSchemaItem } from '../../api/plugins/config'
 import { toastError } from '../../features/toast'
 
+export const DATA_MIGRATION_GROUP_KEY = 'data_migration'
+
 export interface HostConfigField extends ConfigField {
   path: string
   group: string
@@ -205,7 +207,10 @@ export function useConfigPage() {
       replaceConfig(next)
       if (nullPaths.length) loadWarning.value = `服务器配置含 null：${nullPaths.join('、')}。保存前请填写这些值。`
       loadedSnapshot.value = JSON.stringify(config)
-      if (!groups.value.some(group => group.key === activeGroup.value)) activeGroup.value = groups.value[0]?.key ?? ''
+      if (activeGroup.value !== DATA_MIGRATION_GROUP_KEY &&
+          !groups.value.some(group => group.key === activeGroup.value)) {
+        activeGroup.value = groups.value[0]?.key ?? ''
+      }
     } catch (error) {
       replaceConfig({})
       schema.value = []
@@ -240,7 +245,10 @@ export function useConfigPage() {
   }
 
   watch(groups, next => {
-    if (!next.some(group => group.key === activeGroup.value)) activeGroup.value = next[0]?.key ?? ''
+    if (activeGroup.value !== DATA_MIGRATION_GROUP_KEY &&
+        !next.some(group => group.key === activeGroup.value)) {
+      activeGroup.value = next[0]?.key ?? ''
+    }
   })
   onMounted(() => { void loadConfig() })
 

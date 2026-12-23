@@ -94,8 +94,14 @@ export function useLogsPage() {
   const streamState = ref<StreamState>('connecting')
   const loadError = ref('')
 
-  const runtimeLogs = ref<RuntimeLog[]>([])
+  const allLogs = ref<RuntimeLog[]>([])
+  const loginLogs = ref<RuntimeLog[]>([])
   const logSources = ref<LogSourceInfo[]>([])
+  // Login events can be much older than the last page of mixed logs.
+  const loginSource = computed(() => isDemoMode() ? undefined : logSources.value.find(
+    source => source.kind === 'login' && source.source === activeSource.value
+  )?.source)
+  const runtimeLogs = computed(() => loginSource.value ? loginLogs.value : allLogs.value)
   // Adapter and login sources show their display name on each row.
   const namedSources = computed(() => new Map(logSources.value
     .filter(source => source.kind === 'adapter' || source.kind === 'login').map(source => [source.source, source])))
@@ -131,10 +137,10 @@ export function useLogsPage() {
   // current errors seen, including new ones that arrive while it is on screen.
   const seenErrorIds = ref<Record<string, number>>({})
 
-  watch([activeSource, runtimeLogs], () => {
+  watch([activeSource, allLogs], () => {
     const next = { ...seenErrorIds.value }
     let changed = false
-    for (const log of runtimeLogs.value) {
+    for (const log of allLogs.value) {
       if (log.level !== 'ERROR' || (activeSource.value !== 'ALL' && log.source !== activeSource.value)) continue
       if ((next[log.source] ?? 0) < log.id) {
         next[log.source] = log.id
@@ -146,7 +152,7 @@ export function useLogsPage() {
 
   const sourceFilters = computed(() => {
     const counts: Record<string, { total: number; errors: number }> = {}
-    for (const log of runtimeLogs.value) {
+    for (const log of allLogs.value) {
       const entry = counts[log.source] ??= { total: 0, errors: 0 }
       entry.total += 1
       if (log.level === 'ERROR' && log.id > (seenErrorIds.value[log.source] ?? 0)) entry.errors += 1
@@ -166,7 +172,7 @@ export function useLogsPage() {
       ...extra.map(source => ({ key: source, label: source, description: '', kind: 'system' as LogSourceKind }))
     ].map(item => ({
       ...item,
-      count: counts[item.key]?.total ?? 0,
+      count: item.key === loginSource.value ? loginLogs.value.length : counts[item.key]?.total ?? 0,
       errors: counts[item.key]?.errors ?? 0
     }))
 
@@ -175,7 +181,7 @@ export function useLogsPage() {
         key: 'ALL',
         label: '全部来源',
         description: '主程序、登录、适配器与插件',
-        count: runtimeLogs.value.length,
+        count: allLogs.value.length,
         errors: Object.values(counts).reduce((sum, entry) => sum + entry.errors, 0)
       },
       ...sourceItems
@@ -199,11 +205,13 @@ export function useLogsPage() {
 
   const activeSourceLabel = computed(() => sourceFilters.value.find(source => source.key === activeSource.value)?.label ?? activeSource.value)
 
+  // Only one EventSource is active. Flush its buffer before switching the destination.
+  let streamLogs = allLogs
   const pendingLogs = createLogBuffer<LogEntry | string>(entries => {
     const logs = entries.map(entry => typeof entry === 'string'
       ? parseLogLine(entry, nextLogId++)
       : createLogFromEntry(entry, nextLogId++))
-    runtimeLogs.value = [...runtimeLogs.value, ...logs].slice(-maxLogLines)
+    streamLogs.value = [...streamLogs.value, ...logs].slice(-maxLogLines)
   }, maxLogLines)
 
   function handleStreamMessage(message: LogStreamMessage) {
@@ -215,8 +223,7 @@ export function useLogsPage() {
 
     if (message.type === 'history') {
       pendingLogs.clear()
-      nextLogId = 1
-      runtimeLogs.value = []
+      streamLogs.value = []
       pendingLogs.enqueue(message.data)
       pendingLogs.flush()
       return
@@ -251,7 +258,10 @@ export function useLogsPage() {
       return
     }
 
-    stopStream = openLogEventStream(getLogStreamUrl(), {
+    const source = loginSource.value
+    streamLogs = source ? loginLogs : allLogs
+    const tail = source ? maxLogLines : Math.max(100, allLogs.value.length)
+    stopStream = openLogEventStream(getLogStreamUrl(source, tail), {
       message: handleStreamMessage,
       open: () => {
         loadError.value = ''
@@ -281,7 +291,8 @@ export function useLogsPage() {
   /** Local only: the backend keeps its own copy */
   function clearLogs() {
     pendingLogs.clear()
-    runtimeLogs.value = []
+    allLogs.value = []
+    loginLogs.value = []
   }
 
   function exportLogs() {
@@ -294,6 +305,11 @@ export function useLogsPage() {
     link.click()
     URL.revokeObjectURL(url)
   }
+
+  watch(loginSource, source => {
+    loginLogs.value = source ? allLogs.value.filter(log => log.source === source) : []
+    if (autoRefresh.value) connectStream()
+  })
 
   watch(autoRefresh, enabled => {
     if (enabled) {

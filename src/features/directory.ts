@@ -65,3 +65,45 @@ export function searchDirectory(options: readonly DirectoryOption[], query: stri
 export function normalizeDirectoryValues(values: readonly string[]) {
   return [...new Set(values.flatMap(value => value.split(/[,，\s]+/)).map(value => value.trim()).filter(Boolean))]
 }
+
+/** Mirror the host's identity comparison. Only the instance part ignores case. */
+export function directoryKey(kind: DirectoryKind, value: string) {
+  const colon = kind === 'users' ? value.indexOf(':') : -1
+  return colon < 0 ? value : value.slice(0, colon).toLowerCase() + value.slice(colon)
+}
+
+/** Exclude committed tags even during an edit. A qualified search stays within that instance. */
+export function directoryMatches(kind: DirectoryKind, options: readonly DirectoryOption[], selected: readonly string[], query: string) {
+  const text = query.trim()
+  const separator = kind === 'users' ? text.indexOf(':') : -1
+  const prefix = text.slice(0, separator + 1).toLowerCase()
+  const term = text.slice(separator + 1).trim()
+  const chosen = new Set(selected.map(value => directoryKey(kind, value)))
+  const available = options.filter(option => {
+    const key = directoryKey(kind, option.value)
+    return !chosen.has(key) && key.startsWith(prefix)
+  })
+  return term ? searchDirectory(available, term, Number.POSITIVE_INFINITY) : available
+}
+
+/** Keep the original tag in the parent until the replacement is valid. */
+export function updateDirectoryValues(kind: DirectoryKind, current: readonly string[], editing: string | undefined, raw: string):
+  { values: string[] } | { error: string } {
+  const values = normalizeDirectoryValues([raw])
+  if (kind === 'users' && values.some(value => !/^[^:]+:[^:]+$/.test(value)))
+    return { error: '请填写完整的 实例ID:用户ID' }
+
+  const next = [...current]
+  const index = editing ? next.indexOf(editing) : -1
+  if (index >= 0) next.splice(index, 1)
+  const seen = new Set(next.map(item => directoryKey(kind, item)))
+  const additions = values.filter(item => {
+    const key = directoryKey(kind, item)
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  if (!additions.length) return { error: kind === 'users' ? '此账号已添加' : '此群已添加' }
+  next.splice(index < 0 ? next.length : index, 0, ...additions)
+  return { values: next }
+}

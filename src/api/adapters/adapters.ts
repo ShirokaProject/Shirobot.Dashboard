@@ -3,7 +3,7 @@ import { formatContractCompatibility } from '../../features/plugins/formatCompat
 import { apiRequest } from '../core/http'
 import type { ConfigApplyStatus, PluginConfigMap, PluginConfigSchemaItem } from '../plugins/config'
 
-import { formatAdapterPlatform, modelsFromAbi } from '../../features/adapters/platform'
+import { adapterPlatformFields, modelsFromAbi } from '../../features/adapters/platform'
 
 export { formatAdapterPlatform, formatPlatform, modelsFromAbi } from '../../features/adapters/platform'
 
@@ -16,6 +16,7 @@ export interface AdapterStatus {
   name: string
   version: string
   platform: string
+  platforms?: string[]
   /** Whether the adapter is configured to start with the host. */
   enabled?: boolean
   loaded: boolean
@@ -50,6 +51,7 @@ export interface AdapterMarketEntry {
   name: string
   version: string
   platform: string
+  platforms?: string[]
   description: string
   repository: string
   authors: string[]
@@ -97,6 +99,10 @@ function booleanValue(value: unknown, fallback = false) {
   return typeof value === 'boolean' ? value : fallback
 }
 
+function modelNames(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((name): name is string => typeof name === 'string') : []
+}
+
 export function normalizeAdapter(value: unknown): AdapterStatus {
   const item = record(value)
   return {
@@ -107,8 +113,7 @@ export function normalizeAdapter(value: unknown): AdapterStatus {
     configPath: stringValue(item.config_path || item.configPath) || null,
     name: stringValue(item.name || item.display_name || item.id || item.adapter_id, '未命名适配器'),
     version: stringValue(item.version, '—'),
-    platform: formatAdapterPlatform(stringValue(item.platform || item.platform_id),
-      Array.isArray(item.models) ? item.models.filter((model): model is string => typeof model === 'string') : []),
+    ...adapterPlatformFields(stringValue(item.platform || item.platform_id), modelNames(item.models)),
     enabled: booleanValue(item.enabled, booleanValue(item.loaded ?? item.running ?? item.is_loaded)),
     loaded: booleanValue(item.loaded ?? item.running ?? item.is_loaded),
     assemblyPath: stringValue(item.assemblyPath || item.assembly_path || item.path) || null,
@@ -229,9 +234,10 @@ export function normalizeMarketEntry(value: unknown): AdapterMarketEntry {
   const release = record(item.release)
   const asset = record(item.asset ?? release.asset)
   const compatibility = record(item.compatibility)
+  const models = modelsFromAbi(record(compatibility.abi))
   return {
     id: stringValue(item.id), name: stringValue(item.name || item.id), version: stringValue(item.version || release.version, '—'),
-    platform: formatAdapterPlatform(stringValue(item.platform || item.category), modelsFromAbi(record(compatibility.abi))),
+    ...adapterPlatformFields(stringValue(item.platform || item.category), models.length ? models : modelNames(item.models)),
     description: stringValue(item.description), repository: stringValue(item.repository),
     authors: Array.isArray(item.authors) ? item.authors.map(author => stringValue(record(author).name || author)).filter(Boolean) : [stringValue(item.author)].filter(Boolean),
     downloadCount: typeof (item.downloadCount ?? item.download_count ?? release.downloadCount ?? release.download_count) === 'number' ? Number(item.downloadCount ?? item.download_count ?? release.downloadCount ?? release.download_count) : null,

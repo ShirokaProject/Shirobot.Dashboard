@@ -1,8 +1,8 @@
 import { compareVersions } from '../../features/plugins/updates'
-import { formatAdapterDate } from '../../features/adapters/market'
+import { adapterPlatformFilters, formatAdapterDate, matchesAdapterPlatform } from '../../features/adapters/market'
 import { offerRestartForStagedUpdate } from '../../features/hostPower/pendingRestart'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { cancelAdapterUpload, confirmAdapterUpload, formatPlatform, getAdapterMarketCatalog, getApiErrorMessage, prepareGithubAdapterInstall, resolveRepositoryAdapter } from '../../api'
+import { cancelAdapterUpload, confirmAdapterUpload, getAdapterMarketCatalog, getApiErrorMessage, prepareGithubAdapterInstall, resolveRepositoryAdapter } from '../../api'
 import type { AdapterInstallPreview, AdapterMarketEntry } from '../../api'
 import {
   addCatalogSource,
@@ -33,7 +33,7 @@ function placeholderFor(repo: DirectRepository, health: string, message: string)
     id: `direct:${repo.url}`,
     name: repo.repo,
     version: '—',
-    platform: formatPlatform(repo.repo),
+    platform: '未声明',
     description: message,
     repository: repo.url,
     authors: [repo.owner],
@@ -51,11 +51,11 @@ export function isInstallableEntry(entry: AdapterMarketEntry) {
 export function useAdapterMarketPage() {
   const entries = ref<AdapterMarketEntry[]>([])
   const keyword = ref('')
-  const activePlatform = ref('全部')
+  const activePlatform = ref('all')
   const activeSort = ref<'downloads' | 'publishedAt' | 'name'>('downloads')
   const generatedAt = ref('')
   const sourceRepository = ref('')
-  const platforms = computed(() => ['全部', ...new Set(entries.value.map(entry => entry.platform))])
+  const platformFilters = computed(() => adapterPlatformFilters(entries.value))
   const sortOptions = [
     { label: '下载数量', value: 'downloads' },
     { label: '发布时间', value: 'publishedAt' },
@@ -78,7 +78,9 @@ export function useAdapterMarketPage() {
 
   const filtered = computed(() => {
     const query = keyword.value.trim().toLowerCase()
-    return entries.value.filter(entry => (activePlatform.value === '全部' || entry.platform === activePlatform.value) && (!query || [entry.id, entry.name, entry.description, entry.repository, entry.platform, ...entry.authors].some(value => value.toLowerCase().includes(query))))
+    return entries.value.filter(entry => matchesAdapterPlatform(entry, activePlatform.value)
+      && (!query || [entry.id, entry.name, entry.description, entry.repository, entry.platform, ...entry.authors]
+        .some(value => value.toLowerCase().includes(query))))
       .sort((left, right) => {
         if (activeSort.value === 'downloads') return (right.downloadCount ?? 0) - (left.downloadCount ?? 0)
         if (activeSort.value === 'publishedAt') return (right.publishedAt ?? '').localeCompare(left.publishedAt ?? '')
@@ -94,7 +96,7 @@ export function useAdapterMarketPage() {
       entries.value = catalog.adapters
       generatedAt.value = formatAdapterDate(catalog.generatedAt)
       sourceRepository.value = catalog.sourceRepository || activeSource.value.url
-      if (!platforms.value.includes(activePlatform.value)) activePlatform.value = '全部'
+      if (!platformFilters.value.some(filter => filter.id === activePlatform.value)) activePlatform.value = 'all'
     } catch (cause) {
       error.value = getApiErrorMessage(cause, '适配器目录加载失败。')
     } finally {
@@ -258,7 +260,7 @@ export function useAdapterMarketPage() {
   })
 
   return {
-    activePlatform, activeSort, platforms, sortOptions, generatedAt, sourceRepository,
+    activePlatform, activeSort, platformFilters, sortOptions, generatedAt, sourceRepository,
     entries, keyword, filtered, loading, error, message, messageType, busyId,
     preview, replace, installVisible, installBusy, installError,
     sources, activeSource, selectSource, addSource, removeSource,

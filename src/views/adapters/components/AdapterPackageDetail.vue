@@ -3,7 +3,7 @@
     <header class="detail-head">
       <div class="detail-title">
         <h2>{{ pkg.name }}</h2>
-        <p>{{ pkg.platform }}<span class="sep">·</span>{{ instanceCount }} 个实例</p>
+        <p>{{ instanceCount }} 个实例</p>
       </div>
     </header>
 
@@ -27,7 +27,7 @@
         <dt><MdIcon name="folder" />程序集</dt>
         <dd class="mono path" :title="pkg.assemblyPath">{{ fileName(pkg.assemblyPath) }}</dd>
       </div>
-      <AdapterMarketFacts :entry="marketEntry" :repository="pkg.repository" />
+      <AdapterMarketFacts :entry="marketEntry" :installed="pkg" />
     </dl>
 
     <AutoUpdateItemSwitch kind="adapters" :id="pkg.id" />

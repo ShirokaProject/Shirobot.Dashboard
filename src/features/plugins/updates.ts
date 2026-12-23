@@ -15,7 +15,10 @@ export function findPluginMarketEntry(plugin: Plugin, entries: MarketplacePlugin
 }
 
 export function withPluginUpdate(plugin: Plugin, entries: MarketplacePlugin[]): Plugin {
-  const entry = findPluginMarketEntry(plugin, entries)
+  return withMarketRelease(plugin, findPluginMarketEntry(plugin, entries))
+}
+
+export function withMarketRelease(plugin: Plugin, entry: MarketplacePlugin | null): Plugin {
   if (!entry) return plugin
   const version = entry.release.version
   return {

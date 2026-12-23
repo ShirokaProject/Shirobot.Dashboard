@@ -1,6 +1,7 @@
 import { compareVersions } from '../../features/plugins/updates'
 import { apiRequest } from '../../api/core/http'
 import { contractAbiRejection, formatContractCompatibility } from '../../features/plugins/formatCompatibility'
+import { matchesPluginCategory, nativeInfo, pluginCategories, pluginScope } from '../../features/plugins/marketCatalog'
 import { offerRestartForStagedUpdate } from '../../features/hostPower/pendingRestart'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { getSessionBaseUrl } from '../../auth/session'
@@ -140,7 +141,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
   }
 
   const marketplacePlugins = computed(() => market.value?.plugins ?? [])
-  const categories = computed(() => ['全部', ...new Set(marketplacePlugins.value.map(plugin => plugin.category).filter(Boolean))])
+  const categories = computed(() => pluginCategories(marketplacePlugins.value))
   const generatedAt = computed(() => market.value?.generatedAt ? formatDate(market.value.generatedAt) : '—')
   const installDialogTitle = computed(() => installPreview.value ? `确认安装 ${installPreview.value.plugin.name}` : '确认安装插件')
   const installedCount = computed(() => marketplacePlugins.value.filter(plugin => plugin.installed).length)
@@ -156,7 +157,8 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
   const filteredPlugins = computed(() => {
     const query = keyword.value.trim().toLowerCase()
     const filtered = marketplacePlugins.value.filter(plugin => {
-      const matchCategory = activeCategory.value === '全部' || plugin.category === activeCategory.value
+      const matchCategory = matchesPluginCategory(plugin, activeCategory.value)
+      const native = nativeInfo(plugin)
       const searchable = [
         plugin.id,
         plugin.kind,
@@ -165,6 +167,8 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
         plugin.category,
         plugin.repository,
         plugin.license,
+        pluginScope(plugin).text,
+        ...(native ? ['native 原生依赖', native.sources, native.packages, ...native.systems, ...native.rids] : []),
         formatCompatibility(plugin),
         plugin.release.version ?? '',
         plugin.health.status,
@@ -201,7 +205,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
     market.value = response
     if (selectedPlugin.value)
       selectedPlugin.value = response.plugins.find(plugin => plugin.id === selectedPlugin.value?.id) ?? null
-    if (activeCategory.value !== '全部' && !response.plugins.some(plugin => plugin.category === activeCategory.value))
+    if (!categories.value.includes(activeCategory.value))
       activeCategory.value = '全部'
   }
 
@@ -275,7 +279,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
     installError.value = ''
     preparingPluginId.value = plugin.id
     try {
-      const preview = await prepareGithubPluginInstall(plugin.repository, plugin.release.asset!)
+      const preview = await prepareGithubPluginInstall(plugin.repository, plugin.release.asset!, plugin.release.nativeAsset)
       installPreview.value = preview
       installReplace.value = preview.conflict?.exists ? preview.conflict.action === 'replace' : false
       // An update keeps the plugin as it was: a disabled one stays disabled unless the owner turns it on here.
@@ -350,7 +354,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
         preparingPluginId.value = plugin.id
         let uploadId = ''
         try {
-          const preview = await prepareGithubPluginInstall(plugin.repository, plugin.release.asset!)
+          const preview = await prepareGithubPluginInstall(plugin.repository, plugin.release.asset!, plugin.release.nativeAsset)
           uploadId = preview.upload_id
           const response = await confirmPluginUpload(preview.upload_id, {
             replace: Boolean(preview.conflict?.exists),

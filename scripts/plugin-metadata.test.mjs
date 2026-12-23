@@ -18,7 +18,7 @@ const plugin = {
   status: 'enabled', hasUpdate: false, category: 'Integration', description: '订阅推送插件',
   priority: 2, permissions: [], history: []
 }
-const props = { marketPlugin: null, publishedAt: '', compatibility: '—', statusText: () => '启用', actions: [], actionsLoading: false, actionsError: '', runningActionId: '', hostOperation: '', canUpdate: false }
+const props = { marketPlugin: null, publishedAt: '', compatibility: '—', statusText: () => '启用', toggleLocked: false, actions: [], actionsLoading: false, actionsError: '', runningActionId: '', hostOperation: '', canUpdate: false }
 
 test('installed DLL metadata is visible even when its marketplace identity does not match', async () => {
   const html = await renderToString(createSSRApp(Detail, { ...props, plugin }))
@@ -28,6 +28,27 @@ test('installed DLL metadata is visible even when its marketplace identity does 
 test('installed plugins with no repository explicitly show missing metadata', async () => {
   const html = await renderToString(createSSRApp(Detail, { ...props, plugin: { ...plugin, repo: undefined } }))
   assert.ok(html.includes('插件 ID') && html.includes('仓库') && html.includes('未声明'))
+})
+test('failed installed plugins can retry loading from the details pane', async () => {
+  const html = await renderToString(createSSRApp(Detail, {
+    ...props,
+    plugin: { ...plugin, status: 'error', errorMessage: 'load failed' }
+  }))
+  assert.ok(html.includes('load failed'))
+  assert.match(html, />重试加载<\/button>/)
+})
+test('plugins requiring a newer built-in model package prompt to update ShiroBot', async () => {
+  const html = await renderToString(createSSRApp(Detail, {
+    ...props,
+    plugin: {
+      ...plugin,
+      status: 'error',
+      errorMessage: '无法加载 HighModelPkgReqPlugin.dll：需要 shirobot.model.qq >= 9.9.9，当前宿主内置版本为 1.0.7，请更新 ShiroBot。'
+    }
+  }))
+  assert.ok(html.includes('请更新 ShiroBot'))
+  assert.match(html, />去更新<\/button>/)
+  assert.ok(!html.includes('>重试加载</button>'))
 })
 test('market data does not replace the repository declared by the installed DLL', async () => {
   const market = { repository: 'https://github.com/ShirokaProject/Shirobot.Plugin.KotoSub', release: { downloadCount: 1, publishedAt: null }, license: '' }

@@ -14,6 +14,17 @@
         <span>{{ group.label }}</span>
         <small>{{ group.fields.length }}</small>
       </button>
+      <button
+        type="button"
+        class="nav-pill"
+        :class="{ selected: isDataMigration }"
+        :aria-current="isDataMigration ? 'true' : undefined"
+        @click="activeGroup = DATA_MIGRATION_GROUP_KEY"
+      >
+        <MdIcon name="deployed_code" />
+        <span>数据迁移</span>
+        <small>迁出/入</small>
+      </button>
       <p class="nav-foot">
         配置项和分类由主程序提供，保存后写入主程序配置文件。
         <a :href="DOCS_URL" target="_blank" rel="noreferrer">查看文档<MdIcon name="open_in_new" /></a>
@@ -22,58 +33,72 @@
 
     <section class="page-editor panel">
       <header class="page-head">
-        <span class="head-icon" aria-hidden="true"><MdIcon :name="currentGroup?.icon ?? ''" /></span>
+        <span class="head-icon" aria-hidden="true">
+          <MdIcon :name="isDataMigration ? 'deployed_code' : (currentGroup?.icon ?? '')" />
+        </span>
         <div class="head-title">
-          <h2>{{ currentGroup?.label ?? '主程序配置' }}</h2>
-          <p>{{ currentGroup?.description ?? '配置字段由主程序 Schema 描述。' }}</p>
+          <h2>{{ isDataMigration ? '数据迁移' : (currentGroup?.label ?? '主程序配置') }}</h2>
+          <p>{{ isDataMigration ? '快速迁出或迁入主程序配置、适配器与插件目录，便于备份或跨设备迁移。' : (currentGroup?.description ?? '配置字段由主程序 Schema 描述。') }}</p>
         </div>
-        <!-- The reason is in the toast; repeating it here would crowd the title. -->
-        <span v-if="saveError" class="head-state error" :title="saveError"><span class="status-dot error" aria-hidden="true"></span>保存失败</span>
-        <span v-else-if="dirty" class="head-state"><span class="status-dot warning" aria-hidden="true"></span>有未保存的修改</span>
-        <div class="button-group">
-          <button type="button" class="md-button tonal" :disabled="!dirty || saving || loading || !!loadError" @click="discard">放弃修改</button>
-          <button type="button" class="md-button filled" :disabled="!dirty || saving || loading || !!loadError" @click="save">保存</button>
-        </div>
+        <template v-if="isDataMigration">
+          <div class="button-group">
+            <button type="button" class="md-button tonal" @click="migrationPanel?.loadSummary()">
+              <MdIcon name="refresh" />刷新概览
+            </button>
+          </div>
+        </template>
+        <template v-else>
+          <!-- The reason is in the toast; repeating it here would crowd the title. -->
+          <span v-if="saveError" class="head-state error" :title="saveError"><span class="status-dot error" aria-hidden="true"></span>保存失败</span>
+          <span v-else-if="dirty" class="head-state"><span class="status-dot warning" aria-hidden="true"></span>有未保存的修改</span>
+          <div class="button-group">
+            <button type="button" class="md-button tonal" :disabled="!dirty || saving || loading || !!loadError" @click="discard">放弃修改</button>
+            <button type="button" class="md-button filled" :disabled="!dirty || saving || loading || !!loadError" @click="save">保存</button>
+          </div>
+        </template>
       </header>
 
       <div v-swap="activeGroup" class="page-body">
-        <div v-if="loadError" class="notice">
-          <MdIcon name="error" class="notice-icon error" />
-          <div>
-            <strong>没有读到主程序配置</strong>
-            <span>{{ loadError }}</span>
+        <DataMigrationPanel v-if="isDataMigration" ref="migrationPanel" />
+        <template v-else>
+          <div v-if="loadError" class="notice">
+            <MdIcon name="error" class="notice-icon error" />
+            <div>
+              <strong>没有读到主程序配置</strong>
+              <span>{{ loadError }}</span>
+            </div>
+            <button type="button" class="md-button text compact" @click="loadConfig"><MdIcon name="refresh" />重试</button>
           </div>
-          <button type="button" class="md-button text compact" @click="loadConfig"><MdIcon name="refresh" />重试</button>
-        </div>
-        <div v-if="loadWarning" class="notice">
-          <MdIcon name="error" class="notice-icon" />
-          <div>
-            <strong>配置包含空值</strong>
-            <span>{{ loadWarning }}</span>
+          <div v-if="loadWarning" class="notice">
+            <MdIcon name="error" class="notice-icon" />
+            <div>
+              <strong>配置包含空值</strong>
+              <span>{{ loadWarning }}</span>
+            </div>
           </div>
-        </div>
-        <div v-if="activeGroup === 'notifications' && !loading && !loadError" class="notice">
-          <MdIcon name="send" class="notice-icon" />
-          <div>
-            <strong>发送测试通知</strong>
-            <span>先打开并保存「推送 Owner 通知」，再给所有 Owner 私聊发一条测试消息；测试不受各类通知开关影响。</span>
+          <div v-if="activeGroup === 'notifications' && !loading && !loadError" class="notice">
+            <MdIcon name="send" class="notice-icon" />
+            <div>
+              <strong>发送测试通知</strong>
+              <span>先打开并保存「推送 Owner 通知」，再给所有 Owner 私聊发一条测试消息；测试不受各类通知开关影响。</span>
+            </div>
+            <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
+              <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
+            </button>
           </div>
-          <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
-            <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
-          </button>
-        </div>
-        <p v-if="loading" class="page-note">正在读取配置…</p>
-        <div v-else-if="currentGroup" class="group-card">
-          <ConfigFieldRow
-            v-for="field in currentGroup.fields"
-            :key="field.path"
-            :field="field"
-            :id-prefix="field.path"
-            :model-value="fieldValue(field.path) as PluginConfigValue | undefined"
-            @update:model-value="setFieldValue(field.path, $event)"
-          />
-        </div>
-        <p v-else class="page-note">后端没有提供可编辑的配置字段。</p>
+          <p v-if="loading" class="page-note">正在读取配置…</p>
+          <div v-else-if="currentGroup" class="group-card">
+            <ConfigFieldRow
+              v-for="field in currentGroup.fields"
+              :key="field.path"
+              :field="field"
+              :id-prefix="field.path"
+              :model-value="fieldValue(field.path) as PluginConfigValue | undefined"
+              @update:model-value="setFieldValue(field.path, $event)"
+            />
+          </div>
+          <p v-else class="page-note">后端没有提供可编辑的配置字段。</p>
+        </template>
       </div>
     </section>
   </div>
@@ -85,10 +110,11 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MdIcon from '../../components/MdIcon.vue'
 import { DOCS_URL } from '../../features/docs'
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getApiErrorMessage, sendTestNotification, type PluginConfigValue } from '../../api'
 import ConfigFieldRow from '../pluginConfig/components/ConfigFieldRow.vue'
-import { useConfigPage } from './Config'
+import DataMigrationPanel from './components/DataMigrationPanel.vue'
+import { DATA_MIGRATION_GROUP_KEY, useConfigPage } from './Config'
 
 const {
   activeGroup,
@@ -107,6 +133,8 @@ const {
   fieldValue
 } = useConfigPage()
 
+const isDataMigration = computed(() => activeGroup.value === DATA_MIGRATION_GROUP_KEY)
+const migrationPanel = ref<InstanceType<typeof DataMigrationPanel> | null>(null)
 const testing = ref(false)
 
 async function sendTest() {
