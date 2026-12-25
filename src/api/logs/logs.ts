@@ -22,6 +22,23 @@ export interface LogEntry {
   message: string
 }
 
+export interface LogRunInfo {
+  id: string
+  active: boolean
+  date: string
+  sequence: number | null
+  started_at: string | null
+  last_at: string | null
+  bytes: number
+  label: string
+}
+
+export interface LogRunEntriesResponse {
+  id: string
+  source: string
+  data: LogEntry[]
+}
+
 export interface LogStreamConnectedMessage {
   type: 'connected'
   source: string
@@ -38,6 +55,7 @@ export type LogStreamMessage = LogStreamConnectedMessage | LogStreamDataMessage
 export interface RuntimeLogsQuery {
   source?: string
   kind?: KindFilter
+  date?: string
   cursor?: string
   limit?: number
 }
@@ -52,6 +70,7 @@ export function getRuntimeLogs(query: RuntimeLogsQuery = {}) {
 
   if (query.source && query.source !== 'ALL') params.set('source', query.source)
   if (query.kind && query.kind !== 'ALL') params.set('kind', query.kind)
+  if (query.date) params.set('date', query.date)
   if (query.cursor) params.set('cursor', query.cursor)
   if (query.limit) params.set('limit', String(query.limit))
 
@@ -63,7 +82,25 @@ export function getLogSources() {
   return apiRequest<LogSourceInfo[]>('/api/v1/logs/sources')
 }
 
-export function getLogStreamUrl(source?: string, tail?: number) {
+export function getLogRuns() {
+  return apiRequest<LogRunInfo[]>('/api/v1/logs/runs')
+}
+
+export function getLogRunEntries(runId: string, source?: string, limit?: number) {
+  const params = new URLSearchParams()
+  if (source && source !== 'ALL') params.set('source', source)
+  if (limit !== undefined) params.set('limit', String(limit))
+  const search = params.toString()
+  return apiRequest<LogRunEntriesResponse>(`/api/v1/logs/runs/${encodeURIComponent(runId)}${search ? `?${search}` : ''}`)
+}
+
+export function deleteLogRun(runId: string) {
+  return apiRequest<{ ok: boolean; id: string }>(`/api/v1/logs/runs/${encodeURIComponent(runId)}`, {
+    method: 'DELETE'
+  })
+}
+
+export function getLogStreamUrl(source?: string, tail?: number | 'all', scope?: 'run' | 'all') {
   const session = getDashboardSession()
   const path = '/api/v1/logs/stream'
 
@@ -74,6 +111,7 @@ export function getLogStreamUrl(source?: string, tail?: number) {
 
   if (source) url.searchParams.set('source', source)
   if (tail !== undefined) url.searchParams.set('tail', String(tail))
+  if (scope) url.searchParams.set('scope', scope)
   if (session?.token.trim()) {
     url.searchParams.set('token', session.token.trim())
   }

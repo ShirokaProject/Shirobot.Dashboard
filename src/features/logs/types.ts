@@ -6,6 +6,7 @@ export type RuntimeLog = {
   id: number
   kind: LogKind
   level: LogLevel
+  date?: string
   time: string
   source: string
   message: string

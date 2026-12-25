@@ -8,7 +8,7 @@ test('log settings have their own category with local storage enabled for three 
   assert.equal(logs.group_id, 'logs')
   assert.equal(logs.group_label, '日志')
   const runtime = response.schema.filter(item => item.group_id === 'runtime')
-  assert.deepEqual(runtime.map(item => item.key).sort(), ['disable_console_input', 'enable_log', 'showid'])
+  assert.deepEqual(runtime.map(item => item.key).sort(), ['disable_console_input', 'enable_log'])
   assert.equal(runtime.find(item => item.key === 'enable_log').group_icon, 'settings')
   assert.equal(response.config.logs.save_to_file, true)
   assert.equal(response.config.logs.retention_days, 3)
