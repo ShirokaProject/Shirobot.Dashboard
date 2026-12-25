@@ -410,12 +410,16 @@ const liveBars = computed<FrequencyBar[]>(() => {
   })
 })
 
+function groupTotalKey(adapterId: string, groupId: string) {
+  return `${adapterId}\0${groupId}`
+}
+
 const groupTotals = computed<Record<string, number>>(() => {
   const result: Record<string, number> = {}
   if (isDemo) {
     for (const adapter of props.adapters) {
       for (const group of getAdapterGroups(adapter.id)) {
-        result[group.id] = baseSlicedBars.value.reduce((sum, bar, idx) => sum + scaleBucketCount(bar.count, group.weights, idx), 0)
+        result[groupTotalKey(adapter.id, group.id)] = baseSlicedBars.value.reduce((sum, bar, idx) => sum + scaleBucketCount(bar.count, group.weights, idx), 0)
       }
     }
     return result
@@ -424,7 +428,7 @@ const groupTotals = computed<Record<string, number>>(() => {
     const live = liveAdapterMap.value.get(adapter.id)
     if (!live) continue
     for (const ch of live.channels) {
-      result[ch.id] = ch.total
+      result[groupTotalKey(adapter.id, ch.id)] = ch.total
     }
   }
   return result
@@ -435,7 +439,7 @@ const adapterTotals = computed<Record<string, number>>(() => {
   if (isDemo) {
     for (const adapter of props.adapters) {
       const groups = getAdapterGroups(adapter.id)
-      result[adapter.id] = groups.reduce((sum, g) => sum + (groupTotals.value[g.id] ?? 0), 0)
+      result[adapter.id] = groups.reduce((sum, g) => sum + (groupTotals.value[groupTotalKey(adapter.id, g.id)] ?? 0), 0)
     }
     return result
   }

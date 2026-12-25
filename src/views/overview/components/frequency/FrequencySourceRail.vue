@@ -144,7 +144,7 @@
                         <template v-else>{{ initialOf(group.name) }}</template>
                       </span>
                       <span class="source-label">{{ group.name }}</span>
-                      <span class="source-count mono">{{ groupTotals[group.id] ?? group.total ?? 0 }}</span>
+                      <span class="source-count mono">{{ groupTotalFor(adapter.id, group) }}</span>
                     </span>
                   </button>
                 </div>
@@ -209,6 +209,10 @@ function accountFor(adapterId: string) {
 
 function groupsFor(adapterId: string) {
   return props.groupsByAdapter[adapterId] ?? []
+}
+
+function groupTotalFor(adapterId: string, group: RailGroupItem) {
+  return props.groupTotals[`${adapterId}\0${group.id}`] ?? group.total ?? 0
 }
 
 function hasChildren(adapterId: string) {
