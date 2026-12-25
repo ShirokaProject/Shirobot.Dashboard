@@ -1,6 +1,7 @@
 <template>
   <div class="config-page">
     <nav v-indicator class="page-nav panel" aria-label="配置分类">
+      <p v-if="groups.length" class="nav-section-label">主程序配置</p>
       <button
         v-for="group in groups"
         :key="group.key"
@@ -12,7 +13,22 @@
       >
         <MdIcon :name="group.icon" />
         <span>{{ group.label }}</span>
-        <small>{{ group.fields.length }}</small>
+        <small class="mono">{{ group.fields.length }}</small>
+      </button>
+
+      <div v-if="groups.length" class="nav-divider" aria-hidden="true" />
+      <p class="nav-section-label">面板与维护</p>
+
+      <button
+        type="button"
+        class="nav-pill"
+        :class="{ selected: isAppearance }"
+        :aria-current="isAppearance ? 'true' : undefined"
+        @click="activeGroup = APPEARANCE_GROUP_KEY"
+      >
+        <MdIcon name="settings" />
+        <span>面板设置</span>
+        <small>本地</small>
       </button>
       <button
         type="button"
@@ -26,7 +42,7 @@
         <small>迁出/入</small>
       </button>
       <p class="nav-foot">
-        配置项和分类由主程序提供，保存后写入主程序配置文件。
+        主程序配置保存后写入宿主配置文件；面板设置仅保存在当前浏览器。
         <a :href="DOCS_URL" target="_blank" rel="noreferrer">查看文档<MdIcon name="open_in_new" /></a>
       </p>
     </nav>
@@ -34,13 +50,14 @@
     <section class="page-editor panel">
       <header class="page-head">
         <span class="head-icon" aria-hidden="true">
-          <MdIcon :name="isDataMigration ? 'deployed_code' : (currentGroup?.icon ?? '')" />
+          <MdIcon :name="isAppearance ? 'settings' : isDataMigration ? 'deployed_code' : (currentGroup?.icon ?? '')" />
         </span>
         <div class="head-title">
-          <h2>{{ isDataMigration ? '数据迁移' : (currentGroup?.label ?? '主程序配置') }}</h2>
-          <p>{{ isDataMigration ? '快速迁出或迁入主程序配置、适配器与插件目录，便于备份或跨设备迁移。' : (currentGroup?.description ?? '配置字段由主程序 Schema 描述。') }}</p>
+          <h2>{{ isAppearance ? '面板设置' : isDataMigration ? '数据迁移' : (currentGroup?.label ?? '主程序配置') }}</h2>
+          <p>{{ isAppearance ? '管理主题色、明暗模式、字体，以及 #demo 演示入口与多后端切换开关，仅保存在当前浏览器。' : isDataMigration ? '快速迁出或迁入主程序配置、适配器与插件目录，便于备份或跨设备迁移。' : (currentGroup?.description ?? '配置字段由主程序 Schema 描述。') }}</p>
         </div>
-        <template v-if="isDataMigration">
+        <template v-if="isAppearance" />
+        <template v-else-if="isDataMigration">
           <div class="button-group">
             <button type="button" class="md-button tonal" @click="migrationPanel?.loadSummary()">
               <MdIcon name="refresh" />刷新概览
@@ -59,7 +76,8 @@
       </header>
 
       <div v-swap="activeGroup" class="page-body">
-        <DataMigrationPanel v-if="isDataMigration" ref="migrationPanel" />
+        <AppearancePanel v-if="isAppearance" />
+        <DataMigrationPanel v-else-if="isDataMigration" ref="migrationPanel" />
         <template v-else>
           <div v-if="loadError" class="notice">
             <MdIcon name="error" class="notice-icon error" />
@@ -110,11 +128,13 @@ import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MdIcon from '../../components/MdIcon.vue'
 import { DOCS_URL } from '../../features/docs'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { getApiErrorMessage, sendTestNotification, type PluginConfigValue } from '../../api'
 import ConfigFieldRow from '../pluginConfig/components/ConfigFieldRow.vue'
+import AppearancePanel from './components/AppearancePanel.vue'
 import DataMigrationPanel from './components/DataMigrationPanel.vue'
-import { DATA_MIGRATION_GROUP_KEY, useConfigPage } from './Config'
+import { APPEARANCE_GROUP_KEY, DATA_MIGRATION_GROUP_KEY, useConfigPage } from './Config'
 
 const {
   activeGroup,
@@ -133,7 +153,12 @@ const {
   fieldValue
 } = useConfigPage()
 
+const isAppearance = computed(() => activeGroup.value === APPEARANCE_GROUP_KEY)
 const isDataMigration = computed(() => activeGroup.value === DATA_MIGRATION_GROUP_KEY)
+const route = useRoute()
+watch(() => route.query.group, group => {
+  if (group === APPEARANCE_GROUP_KEY || group === DATA_MIGRATION_GROUP_KEY) activeGroup.value = group
+}, { immediate: true })
 const migrationPanel = ref<InstanceType<typeof DataMigrationPanel> | null>(null)
 const testing = ref(false)
 
