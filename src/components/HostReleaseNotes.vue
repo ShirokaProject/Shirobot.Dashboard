@@ -113,7 +113,7 @@ const text = computed(() => {
 
 .notes-body :deep(code) {
   padding: 0 4px;
-  border-radius: 4px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
   background: var(--md-sys-color-surface-container-high);
   font-family: var(--font-mono);
   font-size: 0.92em;

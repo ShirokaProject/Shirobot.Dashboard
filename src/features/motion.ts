@@ -1,8 +1,14 @@
 import type { Directive } from 'vue'
 
+/** Shared motion constants aligned with src/theme/motion.css */
+export const MOTION_EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
+export const MOTION_DURATION_ENTER = 220
+export const MOTION_DURATION_EXIT = 160
+export const MOTION_DURATION_SWAP = 180
+
 const reduceMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
+const EASE_OUT = MOTION_EASE_OUT
 
 // A search can add or drop dozens of rows in one go; past a handful, moving them all is noise.
 const BURST_LIMIT = 12
@@ -27,7 +33,7 @@ function collapse(el: Element, done: () => void, entering: boolean) {
     ? (entering ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }])
     : (entering ? [closed, open] : [open, closed])
   node.style.overflow = 'hidden'
-  const animation = node.animate(frames, { duration: entering ? 220 : 180, easing: EASE_OUT })
+  const animation = node.animate(frames, { duration: entering ? MOTION_DURATION_ENTER : MOTION_DURATION_EXIT, easing: EASE_OUT })
   const finish = () => {
     node.style.overflow = ''
     done()
@@ -58,7 +64,7 @@ export const vSwap: Directive<HTMLElement, unknown> = {
       ? [{ opacity: 0 }, { opacity: 1 }]
       : [{ opacity: 0, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }]
     for (const child of Array.from(el.children)) {
-      const timing = { duration: 180, easing: EASE_OUT }
+      const timing = { duration: MOTION_DURATION_SWAP, easing: EASE_OUT }
       // The selection highlight still marks an item of the old content. Hide it at once and forget that
       // item: the new content's selection, if it has one, gets it landing in place and fading in. Fading it
       // in here instead would flash it over the old item's spot, or leave it there when nothing is selected.

@@ -88,6 +88,7 @@
 
 .login-brand strong {
   font: var(--md-sys-typescale-title-medium);
+  font-weight: 600;
 }
 
 .login-brand small {
@@ -171,8 +172,7 @@
 
 .backend-text small {
   color: var(--md-sys-color-on-surface-variant);
-  font-size: 12px;
-  line-height: 16px;
+  font: var(--md-sys-typescale-body-small);
 }
 
 .backend-state {
@@ -298,6 +298,7 @@
   margin: 0;
   overflow: hidden;
   font: var(--md-sys-typescale-headline-small);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -306,7 +307,7 @@
   min-height: 20px;
   margin: var(--md-space-1) 0 0;
   color: var(--md-sys-color-on-surface-variant);
-  font: 400 13px / 20px var(--font-mono);
+  font: var(--md-sys-typescale-body-small);
 }
 
 .login-form {
@@ -487,18 +488,14 @@
   height: 20px;
   border: 2.5px solid var(--md-sys-color-primary-container);
   border-top-color: var(--md-sys-color-on-primary);
-  border-radius: 50%;
-  animation: login-spin 0.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
-}
-
-@keyframes login-spin {
-  to { transform: rotate(360deg); }
+  border-radius: var(--md-sys-shape-corner-full);
+  animation: md-spin 0.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
 }
 
 .login-card {
   transition:
-    opacity 300ms var(--md-sys-motion-easing-standard),
-    transform 300ms var(--md-sys-motion-easing-standard);
+    opacity var(--md-sys-motion-duration-medium2) var(--app-ease-out),
+    transform var(--md-sys-motion-duration-medium2) var(--app-ease-out);
 }
 
 /* Exit animation once the key is accepted: the card eases up and away */
