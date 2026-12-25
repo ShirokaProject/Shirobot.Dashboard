@@ -202,7 +202,6 @@ const demoPlugins: BackendPlugin[] = [
 const demoConfig: AppConfigResponse = {
   schema: [
     { key: 'enable_log', label: '输出日志', type: 'boolean', description: '是否在终端输出普通日志；Dashboard 和本地保存单独工作。', group_id: 'runtime', group_label: '运行时', group_icon: 'settings', group_description: '运行时行为与日志设置。', group_order: 10, order: 20 },
-    { key: 'showid', label: '显示群与用户 ID', type: 'boolean', description: '在消息日志中显示群 ID 和用户 ID。', group_id: 'runtime', group_label: '运行时', group_order: 10, order: 25 },
     { key: 'logs', label: '本地日志', type: 'section', group_id: 'logs', group_label: '日志', group_icon: 'folder', group_description: '本地日志保存与自动清理。', group_order: 15, order: 30,
       fields: [
         { key: 'save_to_file', label: '保存日志到本地', type: 'boolean', default_value: true, description: '默认开启。写入运行目录 logs 文件夹，历史从文件读取，不再保留内存历史副本。修改即时生效。', order: 30 },
@@ -407,6 +406,25 @@ const demoLogs: RuntimeLog[] = [
     traceId: 'demo-ai-9bb210'
   }
 ]
+
+const demoLogRuns = (() => {
+  const todayDate = new Date()
+  const yesterdayDate = new Date(todayDate)
+  yesterdayDate.setDate(yesterdayDate.getDate() - 1)
+  const twoDaysDate = new Date(todayDate)
+  twoDaysDate.setDate(twoDaysDate.getDate() - 2)
+  const today = todayDate.toISOString().slice(0, 10)
+  const yesterday = yesterdayDate.toISOString().slice(0, 10)
+  const twoDays = twoDaysDate.toISOString().slice(0, 10)
+  return [
+    { id: 'latest', active: true, date: today, sequence: null, started_at: `${today} 15:32:46`, last_at: `${today} 15:36:12`, bytes: 18432, label: '当前运行' },
+    { id: `${today.replace(/-/g, '')}-2`, active: false, date: today, sequence: 2, started_at: `${today} 11:04:12`, last_at: `${today} 14:52:38`, bytes: 42180, label: `${today} #2` },
+    { id: `${today.replace(/-/g, '')}-1`, active: false, date: today, sequence: 1, started_at: `${today} 08:15:03`, last_at: `${today} 10:58:44`, bytes: 29440, label: `${today} #1` },
+    { id: `${yesterday.replace(/-/g, '')}-2`, active: false, date: yesterday, sequence: 2, started_at: `${yesterday} 16:20:09`, last_at: `${yesterday} 23:41:09`, bytes: 68120, label: `${yesterday} #2` },
+    { id: `${yesterday.replace(/-/g, '')}-1`, active: false, date: yesterday, sequence: 1, started_at: `${yesterday} 09:02:18`, last_at: `${yesterday} 16:12:55`, bytes: 51200, label: `${yesterday} #1` },
+    { id: `${twoDays.replace(/-/g, '')}-1`, active: false, date: twoDays, sequence: 1, started_at: `${twoDays} 12:30:00`, last_at: `${twoDays} 22:18:45`, bytes: 33792, label: `${twoDays} #1` }
+  ]
+})()
 
 const demoLogSources: LogSourceInfo[] = [
   { source: 'system', description: '系统运行日志', plugin_name: 'system' },
@@ -681,11 +699,11 @@ const demoStreamLines: Array<Omit<LogEntry, 'time'>> = [
   { source: 'Plugin Loader', level: 'success', message: 'Echo v1.0.0 已加载，耗时 42ms。' },
   { source: 'Plugin Loader', level: 'success', message: 'Admin v0.4.2 已加载，耗时 18ms。' },
   { source: 'OneBot v11', level: 'info', message: 'WebSocket 已连接 ws://127.0.0.1:3001' },
-  { source: 'OneBot v11', level: 'log', message: '收到群消息 示例群聊(100000001) 200000001: 你好，Shirobot' },
+  { source: 'OneBot v11', level: 'log', message: '收到群消息 示例群聊(100000001) 小明(200000001)发送: 你好，Shirobot' },
   { source: 'OneBot v11', level: 'log', message: '发送群消息 示例群聊(100000001): 你好呀～' },
   { source: 'Schedule Plugin', level: 'warning', message: '心跳任务延迟 132ms。' },
   { source: 'AI Chat Plugin', level: 'error', message: '缺少 API Key，请在插件配置中填写服务商凭据。' },
-  { source: 'OneBot v11', level: 'log', message: '收到私聊消息 200000002: /help' },
+  { source: 'OneBot v11', level: 'log', message: '收到私聊消息 小红(200000002)发送: /help' },
   { source: 'Plugin Loader', level: 'info', message: '检查插件更新：2 个可更新。' },
   { source: 'system', level: 'info', message: 'GC 完成，堆内存 32 MB。' },
   { source: 'login', level: 'info', message: '登录成功：203.0.113.8，Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36（新设备）' },
@@ -699,9 +717,9 @@ function demoLogTime(offsetSeconds = 0) {
 
 /** Replays some history, then emits a line every few seconds. Returns a stop function. */
 export function openDemoLogStream(onMessage: (message: LogStreamMessage) => void) {
-  const history = Array.from({ length: 36 }, (_, index) => ({
-    ...demoStreamLines[index % demoStreamLines.length],
-    time: demoLogTime((36 - index) * 7)
+  const history = Array.from({ length: 64 }, (_, index) => ({
+    ...(index === 0 ? demoStreamLines[0] : demoStreamLines[(index - 1) % (demoStreamLines.length - 1) + 1]),
+    time: demoLogTime((64 - index) * 7)
   }))
   const start = window.setTimeout(() => {
     onMessage({ type: 'connected', source: 'ALL', tail: history.length })
@@ -1153,11 +1171,74 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
   }
 
   if (method === 'GET' && pathname === '/api/v1/runtime/logs') {
+    const requestedDate = url.searchParams.get('date')
+    if (requestedDate) {
+      const targetMs = Date.parse(`${requestedDate}T00:00:00`)
+      const todayMs = Date.parse(`${new Date().toISOString().slice(0, 10)}T00:00:00`)
+      const daysAgo = Number.isFinite(targetMs) ? Math.round((todayMs - targetMs) / 86400000) : 0
+      // Demo: keep recent 14 days of deterministic archived logs; older dates are empty.
+      if (daysAgo < 0 || daysAgo > 14) {
+        return { logs: [], nextCursor: undefined } as T
+      }
+      const levelMap: Record<LogEntry['level'], RuntimeLog['level']> = {
+        log: 'LOG',
+        info: 'INFO',
+        warning: 'WARN',
+        error: 'ERROR',
+        success: 'SUCCESS'
+      }
+      const seed = Math.max(1, daysAgo)
+      const archived: RuntimeLog[] = Array.from({ length: 28 }, (_, idx) => {
+        const entry = demoStreamLines[(idx + seed * 3) % demoStreamLines.length]!
+        const hour = String(8 + Math.floor((idx * 14) / 28)).padStart(2, '0')
+        const minute = String((idx * 17 + seed * 11) % 60).padStart(2, '0')
+        const second = String((idx * 23 + seed * 7) % 60).padStart(2, '0')
+        const time = `${hour}:${minute}:${second}`
+        return {
+          id: 10000 + seed * 100 + idx,
+          kind: entry.source.toLowerCase() === 'system' ? 'system' : 'plugin',
+          level: levelMap[entry.level] ?? 'INFO',
+          date: requestedDate,
+          time,
+          source: entry.source,
+          message: entry.message,
+          raw: `[${requestedDate} ${time}] [${entry.source}] ${entry.message}`,
+          traceId: `demo-${requestedDate}-${idx}`
+        }
+      })
+      const source = url.searchParams.get('source')
+      const logs = source && source !== 'ALL' ? archived.filter(item => item.source === source) : archived
+      return { logs, nextCursor: undefined } as T
+    }
     const response: RuntimeLogsResponse = { logs: clone(demoLogs), nextCursor: undefined }
     return response as T
   }
 
   if (method === 'GET' && pathname === '/api/v1/logs/sources') return clone(demoLogSources) as T
+
+  if (method === 'GET' && pathname === '/api/v1/logs/runs') {
+    return clone(demoLogRuns) as T
+  }
+
+  const runMatch = pathname.match(/^\/api\/v1\/logs\/runs\/([^/]+)$/)
+  if (method === 'DELETE' && runMatch) {
+    const runId = decodeURIComponent(runMatch[1]!)
+    if (runId === 'latest') {
+      throw new Error('当前正在写入的 latest.jsonl 不能删除。')
+    }
+    const index = demoLogRuns.findIndex(item => item.id === runId)
+    if (index >= 0) demoLogRuns.splice(index, 1)
+    return { ok: true, id: runId } as T
+  }
+  if (runMatch) {
+    const runId = decodeURIComponent(runMatch[1]!)
+    const today = new Date().toISOString().slice(0, 10)
+    const data = Array.from({ length: 16 }, (_, idx) => ({
+      ...demoStreamLines[idx % demoStreamLines.length]!,
+      time: `${today} ${String(8 + Math.floor(idx / 4)).padStart(2, '0')}:${String((idx * 7) % 60).padStart(2, '0')}:${String((idx * 13) % 60).padStart(2, '0')}`
+    }))
+    return { id: runId, source: url.searchParams.get('source') ?? 'all', data } as T
+  }
 
   if (method === 'GET' && pathname === '/api/v1/plugin-market/resolve') {
     const repository = url.searchParams.get('repository') ?? ''

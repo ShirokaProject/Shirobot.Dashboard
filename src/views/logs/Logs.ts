@@ -1,19 +1,39 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { getLogSources, getLogStreamUrl, type BackendLogLevel, type LogEntry, type LogSourceInfo, type LogSourceKind, type LogStreamMessage } from '../../api'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  ApiError,
+  deleteLogRun,
+  getApiErrorMessage,
+  getLogRunEntries,
+  getLogRuns,
+  getLogSources,
+  getLogStreamUrl,
+  getRuntimeLogs,
+  type BackendLogLevel,
+  type LogEntry,
+  type LogRunInfo,
+  type LogSourceInfo,
+  type LogSourceKind,
+  type LogStreamMessage
+} from '../../api'
 import { isDemoMode } from '../../auth/session'
 import type { LogLevel, RuntimeLog } from '../../features/logs/types'
 import { createLogBuffer } from '../../features/logs/buffer'
+import { formatLogMessage } from '../../features/logs/utils'
 import { openLogEventStream } from '../../api/logs/stream'
 
-const maxLogLines = 1000
+export const maxLogLines = 50000
 
-/** Minimum severity shown: everything, warnings and up, or errors only */
-export type LevelFilter = 'ALL' | 'WARN' | 'ERROR'
+/** Level filter matching ShiroBot's real log levels (plus WARN_UP for warning-and-above triage). */
+export type LevelFilter = 'ALL' | 'LOG' | 'INFO' | 'SUCCESS' | 'WARN' | 'ERROR' | 'WARN_UP'
 
 export const levelOptions: Array<{ value: LevelFilter; label: string }> = [
   { value: 'ALL', label: '全部' },
-  { value: 'WARN', label: '警告及以上' },
-  { value: 'ERROR', label: '仅错误' }
+  { value: 'LOG', label: 'LOG' },
+  { value: 'INFO', label: 'INFO' },
+  { value: 'SUCCESS', label: 'SUCCESS' },
+  { value: 'WARN', label: 'WARN' },
+  { value: 'ERROR', label: 'ERROR' }
 ]
 
 export type StreamState = 'connecting' | 'live' | 'reconnecting' | 'paused'
@@ -25,16 +45,36 @@ export const streamStateLabels: Record<StreamState, string> = {
   paused: '已暂停'
 }
 
+export function formatLocalDate(date = new Date()) {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
+function extractLogDate(rawTime: string, fallback: string) {
+  const match = rawTime.match(/\b(\d{4}-\d{2}-\d{2})\b/)
+  return match?.[1] ?? fallback
+}
+
+function formatLogTime(time: string) {
+  const match = time.match(/\b(\d{2}:\d{2}:\d{2})\b/)
+  return match?.[1] ?? time
+}
+
 function parseLogLine(raw: string, id: number): RuntimeLog {
   const match = raw.match(/^\[(?<time>[^\]]+)]\s+\[(?<source>[^\]]+)]\s*(?<message>.*)$/)
   const source = match?.groups?.source || 'system'
   const message = match?.groups?.message || raw
+  const rawTime = match?.groups?.time || ''
+  const today = formatLocalDate()
 
   return {
     id,
     kind: source.toLowerCase() === 'system' ? 'system' : 'plugin',
     level: parseLevel(raw),
-    time: match?.groups?.time || '',
+    date: extractLogDate(rawTime, today),
+    time: formatLogTime(rawTime),
     source,
     message,
     raw,
@@ -43,23 +83,21 @@ function parseLogLine(raw: string, id: number): RuntimeLog {
 }
 
 function createLogFromEntry(entry: LogEntry, id: number): RuntimeLog {
+  const today = formatLocalDate()
+  const date = extractLogDate(entry.time, today)
   const time = formatLogTime(entry.time)
 
   return {
     id,
     kind: entry.source.toLowerCase() === 'system' ? 'system' : 'plugin',
     level: mapLogLevel(entry.level),
+    date,
     time,
     source: entry.source,
     message: entry.message,
-    raw: `[${time}] [${entry.source}] ${entry.message}`,
+    raw: `[${date} ${time}] [${entry.source}] ${entry.message}`,
     traceId: '-'
   }
-}
-
-function formatLogTime(time: string) {
-  const match = time.match(/\b(\d{2}:\d{2}:\d{2})\b/)
-  return match?.[1] ?? time
 }
 
 function mapLogLevel(level: BackendLogLevel): LogLevel {
@@ -81,38 +119,62 @@ function parseLevel(raw: string): LogLevel {
 }
 
 function matchesLevel(level: LogLevel, filter: LevelFilter) {
-  if (filter === 'ERROR') return level === 'ERROR'
-  if (filter === 'WARN') return level === 'ERROR' || level === 'WARN'
-  return true
+  if (filter === 'ALL') return true
+  if (filter === 'WARN_UP') return level === 'ERROR' || level === 'WARN'
+  return level === filter
 }
 
 export function useLogsPage() {
   const keyword = ref('')
   const activeLevel = ref<LevelFilter>('ALL')
   const activeSource = ref('ALL')
+  const timeStart = ref('')
+  const timeEnd = ref('')
   const autoRefresh = ref(true)
   const streamState = ref<StreamState>('connecting')
   const loadError = ref('')
 
+  // Date & run selector: defaults to live current run (`latest`); picking an earlier date or archived run queries disk.
+  const todayDate = ref(formatLocalDate())
+  const selectedDate = ref(todayDate.value)
+  const runs = ref<LogRunInfo[]>([])
+  const selectedRunId = ref('latest')
+  const viewingWholeDay = ref(false)
+  const isToday = computed(() => selectedDate.value === todayDate.value)
+  const isCurrentRun = computed(() => selectedRunId.value === 'latest' && !viewingWholeDay.value)
+  const isLiveMode = computed(() => isToday.value && isCurrentRun.value)
+  const activeRunLabel = computed(() => viewingWholeDay.value
+    ? `${selectedDate.value} 全天`
+    : runs.value.find(run => run.id === selectedRunId.value)?.label ?? selectedRunId.value)
+  const historicalLogs = ref<RuntimeLog[]>([])
+  const historyLoading = ref(false)
+  const historyUnavailable = ref(false)
+
   const allLogs = ref<RuntimeLog[]>([])
   const loginLogs = ref<RuntimeLog[]>([])
   const logSources = ref<LogSourceInfo[]>([])
+
   // Login events can be much older than the last page of mixed logs.
   const loginSource = computed(() => isDemoMode() ? undefined : logSources.value.find(
     source => source.kind === 'login' && source.source === activeSource.value
   )?.source)
-  const runtimeLogs = computed(() => loginSource.value ? loginLogs.value : allLogs.value)
+
+  const liveLogs = computed(() => loginSource.value ? loginLogs.value : allLogs.value)
+  const runtimeLogs = computed(() => isLiveMode.value ? liveLogs.value : historicalLogs.value)
+
   // Adapter and login sources show their display name on each row.
   const namedSources = computed(() => new Map(logSources.value
     .filter(source => source.kind === 'adapter' || source.kind === 'login').map(source => [source.source, source])))
   function sourceLabel(source: string) {
     return source === 'system' ? 'System' : namedSources.value.get(source)?.plugin_name || source
   }
+
   const normalizedKeyword = computed(() => keyword.value.trim().toLowerCase())
   let stopStream: (() => void) | null = null
   let stopDemoStream: (() => void) | null = null
   let sourceTimer: ReturnType<typeof window.setInterval> | undefined
   let nextLogId = 1
+  let historyGeneration = 0
   let disposed = false
 
   // Everything except the level filter, so the level counts describe what's on screen.
@@ -121,20 +183,32 @@ export function useLogsPage() {
     const adapter = namedSources.value.get(log.source)
     const matchKeyword = !normalizedKeyword.value || [log.message, log.source, sourceLabel(log.source), adapter?.description ?? '']
       .some(value => value.toLowerCase().includes(normalizedKeyword.value))
-    return matchSource && matchKeyword
+    const logClock = log.time.slice(0, 5)
+    const matchStart = !timeStart.value || logClock >= timeStart.value
+    const matchEnd = !timeEnd.value || logClock <= timeEnd.value
+    return matchSource && matchKeyword && matchStart && matchEnd
   }))
 
   const filteredLogs = computed(() => scopedLogs.value.filter(log => matchesLevel(log.level, activeLevel.value)))
 
-  const levelCounts = computed(() => ({
-    ALL: scopedLogs.value.length,
-    WARN: scopedLogs.value.filter(log => matchesLevel(log.level, 'WARN')).length,
-    ERROR: scopedLogs.value.filter(log => log.level === 'ERROR').length
-  }))
+  const levelCounts = computed<Record<LevelFilter, number>>(() => {
+    const counts: Record<LevelFilter, number> = {
+      ALL: scopedLogs.value.length,
+      LOG: 0,
+      INFO: 0,
+      SUCCESS: 0,
+      WARN: 0,
+      ERROR: 0,
+      WARN_UP: 0
+    }
+    for (const log of scopedLogs.value) {
+      counts[log.level] += 1
+      if (log.level === 'WARN' || log.level === 'ERROR') counts.WARN_UP += 1
+    }
+    return counts
+  })
 
   // The rail's red dot marks errors not looked at yet, so it clears once a source is opened.
-  // Per source: the id of the last error already seen. Viewing a source (or all of them) marks its
-  // current errors seen, including new ones that arrive while it is on screen.
   const seenErrorIds = ref<Record<string, number>>({})
 
   watch([activeSource, allLogs], () => {
@@ -150,21 +224,21 @@ export function useLogsPage() {
     if (changed) seenErrorIds.value = next
   }, { immediate: true })
 
+  const activeDayBaseLogs = computed(() => isLiveMode.value ? allLogs.value : historicalLogs.value)
+
   const sourceFilters = computed(() => {
     const counts: Record<string, { total: number; errors: number }> = {}
-    for (const log of allLogs.value) {
+    for (const log of activeDayBaseLogs.value) {
       const entry = counts[log.source] ??= { total: 0, errors: 0 }
       entry.total += 1
-      if (log.level === 'ERROR' && log.id > (seenErrorIds.value[log.source] ?? 0)) entry.errors += 1
+      if (isLiveMode.value && log.level === 'ERROR' && log.id > (seenErrorIds.value[log.source] ?? 0)) entry.errors += 1
     }
 
-    // Sources the backend lists, plus any that only show up in the stream
     const known = new Set(logSources.value.map(source => source.source))
     const extra = Object.keys(counts).filter(source => !known.has(source))
     const sourceItems = [
       ...logSources.value.map(source => ({
         key: source.source,
-        // Older hosts register the host source as lower-case "system".
         label: source.source === 'system' ? 'System' : source.plugin_name || source.source,
         description: source.description,
         kind: source.kind ?? 'system' as LogSourceKind
@@ -172,7 +246,7 @@ export function useLogsPage() {
       ...extra.map(source => ({ key: source, label: source, description: '', kind: 'system' as LogSourceKind }))
     ].map(item => ({
       ...item,
-      count: item.key === loginSource.value ? loginLogs.value.length : counts[item.key]?.total ?? 0,
+      count: isLiveMode.value && item.key === loginSource.value ? loginLogs.value.length : counts[item.key]?.total ?? 0,
       errors: counts[item.key]?.errors ?? 0
     }))
 
@@ -181,7 +255,7 @@ export function useLogsPage() {
         key: 'ALL',
         label: '全部来源',
         description: '主程序、登录、适配器与插件',
-        count: allLogs.value.length,
+        count: activeDayBaseLogs.value.length,
         errors: Object.values(counts).reduce((sum, entry) => sum + entry.errors, 0)
       },
       ...sourceItems
@@ -202,7 +276,6 @@ export function useLogsPage() {
   })
 
   const allSources = computed(() => sourceFilters.value.find(item => item.key === 'ALL')!)
-
   const activeSourceLabel = computed(() => sourceFilters.value.find(source => source.key === activeSource.value)?.label ?? activeSource.value)
 
   // Only one EventSource is active. Flush its buffer before switching the destination.
@@ -211,7 +284,8 @@ export function useLogsPage() {
     const logs = entries.map(entry => typeof entry === 'string'
       ? parseLogLine(entry, nextLogId++)
       : createLogFromEntry(entry, nextLogId++))
-    streamLogs.value = [...streamLogs.value, ...logs].slice(-maxLogLines)
+    const combined = streamLogs.value.length ? [...streamLogs.value, ...logs] : logs
+    streamLogs.value = combined.length > maxLogLines ? combined.slice(-maxLogLines) : combined
   }, maxLogLines)
 
   function handleStreamMessage(message: LogStreamMessage) {
@@ -250,7 +324,6 @@ export function useLogsPage() {
 
     if (streamState.value !== 'reconnecting') streamState.value = 'connecting'
 
-    // Dev-only demo feed; dynamic so the demo dataset stays out of production builds.
     if ((import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true') && isDemoMode()) {
       void import('../../api/demo').then(({ openDemoLogStream }) => {
         if (!disposed && autoRefresh.value && !stopDemoStream) stopDemoStream = openDemoLogStream(handleStreamMessage)
@@ -260,8 +333,7 @@ export function useLogsPage() {
 
     const source = loginSource.value
     streamLogs = source ? loginLogs : allLogs
-    const tail = source ? maxLogLines : Math.max(100, allLogs.value.length)
-    stopStream = openLogEventStream(getLogStreamUrl(source, tail), {
+    stopStream = openLogEventStream(getLogStreamUrl(source, 'all', source ? 'all' : 'run'), {
       message: handleStreamMessage,
       open: () => {
         loadError.value = ''
@@ -275,6 +347,127 @@ export function useLogsPage() {
     })
   }
 
+  async function loadHistoricalDate(date: string) {
+    const gen = ++historyGeneration
+    historyLoading.value = true
+    historyUnavailable.value = false
+    try {
+      const response = await getRuntimeLogs({ date, limit: maxLogLines })
+      if (gen !== historyGeneration) return
+      const normalized = (response.logs ?? []).map((item, idx) => ({
+        ...item,
+        id: item.id || idx + 1,
+        date: item.date || date,
+        time: formatLogTime(item.time)
+      }))
+      historicalLogs.value = normalized
+    } catch (cause) {
+      if (gen !== historyGeneration) return
+      // Graceful fallback: filter any in-memory buffered logs that match the requested date
+      const buffered = liveLogs.value.filter(item => item.date === date)
+      historicalLogs.value = buffered
+      historyUnavailable.value = cause instanceof ApiError && cause.status === 404
+    } finally {
+      if (gen === historyGeneration) historyLoading.value = false
+    }
+  }
+
+  async function loadRunLogs(runId: string) {
+    const gen = ++historyGeneration
+    historyLoading.value = true
+    historyUnavailable.value = false
+    try {
+      const response = await getLogRunEntries(runId, undefined, maxLogLines)
+      if (gen !== historyGeneration) return
+      let idCounter = 1
+      historicalLogs.value = (response.data ?? []).map(entry => createLogFromEntry(entry, idCounter++))
+    } catch (cause) {
+      if (gen !== historyGeneration) return
+      historicalLogs.value = []
+      historyUnavailable.value = cause instanceof ApiError && cause.status === 404
+    } finally {
+      if (gen === historyGeneration) historyLoading.value = false
+    }
+  }
+
+  function selectRun(runId: string) {
+    viewingWholeDay.value = false
+    selectedRunId.value = runId
+    if (runId === 'latest') {
+      todayDate.value = formatLocalDate()
+      selectedDate.value = todayDate.value
+      historicalLogs.value = []
+      historyUnavailable.value = false
+      if (autoRefresh.value) connectStream()
+      return
+    }
+    const targetRun = runs.value.find(run => run.id === runId)
+    if (targetRun?.date) selectedDate.value = targetRun.date
+    void loadRunLogs(runId)
+  }
+
+  function selectWholeDay(date = selectedDate.value) {
+    viewingWholeDay.value = true
+    selectedRunId.value = ''
+    selectedDate.value = date
+    void loadHistoricalDate(date)
+  }
+
+  function selectToday() {
+    viewingWholeDay.value = false
+    selectedRunId.value = 'latest'
+    todayDate.value = formatLocalDate()
+    selectedDate.value = todayDate.value
+    historicalLogs.value = []
+    historyUnavailable.value = false
+    if (autoRefresh.value) connectStream()
+  }
+
+  function clearTimeRange() {
+    timeStart.value = ''
+    timeEnd.value = ''
+  }
+
+  async function deleteRun(run: LogRunInfo) {
+    if (run.active) return
+    try {
+      await ElMessageBox.confirm(
+        `确定删除 ${run.id}.jsonl 吗？删除后无法恢复。`,
+        '删除日志文件',
+        {
+          type: 'warning',
+          confirmButtonText: '删除',
+          cancelButtonText: '取消',
+          confirmButtonClass: 'el-button--danger'
+        }
+      )
+    } catch {
+      return
+    }
+
+    try {
+      await deleteLogRun(run.id)
+      ElMessage.success(`已删除 ${run.id}.jsonl`)
+      runs.value = runs.value.filter(item => item.id !== run.id)
+      if (selectedRunId.value === run.id) {
+        selectToday()
+      } else if (viewingWholeDay.value && selectedDate.value === run.date) {
+        void loadHistoricalDate(selectedDate.value)
+      }
+      void refreshRuns()
+    } catch (cause) {
+      ElMessage.error(getApiErrorMessage(cause, '删除日志文件失败'))
+    }
+  }
+
+  async function refreshRuns() {
+    try {
+      runs.value = await getLogRuns()
+    } catch {
+      // Older hosts without /api/v1/logs/runs still stream live logs normally.
+    }
+  }
+
   async function refreshSources() {
     try {
       logSources.value = await getLogSources()
@@ -285,30 +478,71 @@ export function useLogsPage() {
 
   function refreshLogs() {
     void refreshSources()
-    connectStream()
+    void refreshRuns()
+    if (viewingWholeDay.value) {
+      void loadHistoricalDate(selectedDate.value)
+    } else if (!isCurrentRun.value) {
+      void loadRunLogs(selectedRunId.value)
+    } else if (isToday.value) {
+      connectStream()
+    } else {
+      void loadHistoricalDate(selectedDate.value)
+    }
   }
 
   /** Local only: the backend keeps its own copy */
   function clearLogs() {
     pendingLogs.clear()
-    allLogs.value = []
-    loginLogs.value = []
+    if (isLiveMode.value) {
+      allLogs.value = []
+      loginLogs.value = []
+    } else {
+      historicalLogs.value = []
+    }
   }
 
-  function exportLogs() {
-    const text = filteredLogs.value.map(log => `[${log.time}] [${log.level}] [${log.source}] ${log.message}`).join('\n')
+  function exportLogs(showIds = false) {
+    const text = filteredLogs.value
+      .map(log => `[${log.date || selectedDate.value} ${log.time}] [${log.level}] [${log.source}] ${formatLogMessage(log.message, showIds)}`)
+      .join('\n')
     const url = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
     const link = document.createElement('a')
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+    const stamp = !isCurrentRun.value
+      ? selectedRunId.value
+      : isToday.value
+        ? new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')
+        : selectedDate.value
     link.href = url
     link.download = `shirobot-${activeSource.value === 'ALL' ? 'all' : activeSource.value}-${stamp}.log`
     link.click()
     URL.revokeObjectURL(url)
   }
 
+  watch(selectedDate, date => {
+    if (!date) {
+      selectedDate.value = todayDate.value
+      return
+    }
+    if (viewingWholeDay.value) {
+      void loadHistoricalDate(date)
+      return
+    }
+    if (!isCurrentRun.value && selectedRunId.value) {
+      const activeRunDate = runs.value.find(run => run.id === selectedRunId.value)?.date
+      if (activeRunDate === date) return
+      selectedRunId.value = 'latest'
+    }
+    if (date === todayDate.value) {
+      historicalLogs.value = []
+      historyUnavailable.value = false
+    } else {
+      void loadHistoricalDate(date)
+    }
+  })
+
   watch(loginSource, source => {
     loginLogs.value = source ? allLogs.value.filter(log => log.source === source) : []
-    if (autoRefresh.value) connectStream()
+    if (autoRefresh.value && isLiveMode.value) connectStream()
   })
 
   watch(autoRefresh, enabled => {
@@ -322,7 +556,11 @@ export function useLogsPage() {
 
   onMounted(() => {
     void refreshSources()
-    sourceTimer = window.setInterval(() => void refreshSources(), 5000)
+    void refreshRuns()
+    sourceTimer = window.setInterval(() => {
+      void refreshSources()
+      void refreshRuns()
+    }, 5000)
     connectStream()
   })
 
@@ -338,6 +576,8 @@ export function useLogsPage() {
     normalizedKeyword,
     activeLevel,
     activeSource,
+    timeStart,
+    timeEnd,
     activeSourceLabel,
     sourceLabel,
     sourceGroups,
@@ -345,10 +585,27 @@ export function useLogsPage() {
     autoRefresh,
     streamState,
     loadError,
+    todayDate,
+    selectedDate,
+    runs,
+    selectedRunId,
+    viewingWholeDay,
+    isToday,
+    isCurrentRun,
+    isLiveMode,
+    activeRunLabel,
+    historyLoading,
+    historyUnavailable,
     runtimeLogs,
     filteredLogs,
     levelCounts,
     sourceFilters,
+    selectRun,
+    selectWholeDay,
+    selectToday,
+    deleteRun,
+    clearTimeRange,
+    refreshRuns,
     refreshLogs,
     clearLogs,
     exportLogs
