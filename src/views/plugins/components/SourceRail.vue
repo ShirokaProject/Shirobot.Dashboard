@@ -123,12 +123,12 @@ h3 ~ h3 {
 
 .rail-item {
   min-width: 0;
-  min-height: 52px;
+  min-height: 40px;
   flex: 1;
   display: flex;
   align-items: center;
-  gap: var(--md-space-3);
-  padding: var(--md-space-2) var(--md-space-3);
+  gap: var(--md-space-2);
+  padding: 5px var(--md-space-3);
   border: 0;
   border-radius: var(--md-sys-shape-corner-full);
   background: transparent;

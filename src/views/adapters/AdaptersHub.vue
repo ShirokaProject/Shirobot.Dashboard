@@ -6,221 +6,45 @@
       <strong>松开即可上传适配器</strong>
       <span>支持 .dll / .zip，解析后确认安装</span>
     </div>
-    <!-- Same shape as the 插件 page: tabs, one search box, upload -->
-    <header class="hub-header panel">
-      <div v-indicator:toggle class="button-group" role="tablist" aria-label="适配器视图">
-        <button
-          v-for="item in tabs"
-          :key="item.key"
-          type="button"
-          role="tab"
-          class="md-button toggle"
-          :class="{ selected: tab === item.key }"
-          :aria-selected="tab === item.key"
-          @click="setTab(item.key)"
-        >
-          {{ item.label }}<span class="tab-count">{{ item.count }}</span>
-        </button>
-      </div>
 
-      <label class="hub-search" aria-label="搜索适配器">
-        <MdIcon name="search" />
-        <input v-model="keyword" type="search" :placeholder="tab === 'installed' ? '搜索已安装的适配器' : '搜索适配器、平台或作者'" />
-      </label>
+    <!-- Centered 1520px M3 two-column layout matching Overview, Plugins & Logs continuity -->
+    <div class="hub-layout">
+      <div class="hub-side-stack">
+        <HubNavRail
+          group-id="adapters-view"
+          aria-label="适配器导航与操作"
+          section-label="适配器视图"
+          :items="navItems"
+          :model-value="activeView"
+          :keyword="keyword"
+          :search-placeholder="searchPlaceholder"
+          search-aria-label="搜索适配器"
+          action-label="从文件安装"
+          action-icon="upload"
+          @update:model-value="value => selectView(value as HubView)"
+          @update:keyword="keyword = $event"
+          @action="installed.installVisible.value = true"
+        />
 
-      <button type="button" class="md-button tonal" @click="installed.installVisible.value = true">
-        <MdIcon name="upload" />从文件安装
-      </button>
-    </header>
-
-    <section class="hub-body" :class="{ 'with-rail': tab === 'discover' }">
-      <!-- 发现 only: where adapters come from (catalogs, direct repos) -->
-      <div v-if="tab === 'discover'" class="rail-pane panel">
-        <SourceRail
-          noun="适配器"
-          :sources="market.sources.value"
-          :active-source-id="market.activeSource.value.id"
-          :view="discoverView"
-          :direct-count="market.directEntries.value.length"
-          @select-catalog="selectCatalog"
-          @select-direct="discoverView = 'direct'"
-          @remove-catalog="market.removeSource"
-          @add="openAddSource"
-        >
-          <template #filters>
-            <PlatformFilters
-              v-model="market.activePlatform.value"
-              :filters="discoverView === 'catalog' ? market.platformFilters.value : []"
-            />
-          </template>
-        </SourceRail>
-      </div>
-
-      <div v-indicator v-swap="tab" class="list-pane panel">
-        <!-- 已安装 -->
-        <template v-if="tab === 'installed'">
-          <p v-if="installed.error.value" class="list-note">{{ installed.error.value }}</p>
+        <!-- Secondary side-stack card: mirrors Overview & Plugins left-column rhythm -->
+        <HubSideCard v-if="activeView === 'installed'" title="更新管理" icon="arrow_upward" aria-label="适配器更新管理">
           <AutoUpdateToggle
             kind="adapters"
             noun="适配器"
+            compact
             :update-count="adapterUpdateCount"
             :checking="market.loading.value"
             :updating="market.updatingAll.value"
             @check="market.refresh"
             @update-all="updateAllAdapters"
           />
+        </HubSideCard>
 
-          <Transition :css="false" @enter="rowEnter" @leave="rowLeave">
-            <div v-if="attention.length" class="list-group">
-              <h3 class="list-label">需要处理<span>{{ attention.length }}</span></h3>
-              <TransitionGroup tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-                <li v-for="item in attention" :key="`attention-${item.adapter.id}-${item.kind}`">
-                  <button type="button" class="row" @click="selectAttention(item)">
-                    <MdIcon :name="item.kind === 'error' ? 'error' : item.kind === 'update' ? 'arrow_upward' : 'restart_alt'" :class="['row-icon', item.kind]" />
-                    <span class="row-text">
-                      <strong>{{ item.kind === 'update' ? `程序集 · ${item.adapter.packageId || item.adapter.id}` : item.adapter.name }}</strong>
-                      <small>{{ item.reason }}</small>
-                    </span>
-                  </button>
-                </li>
-              </TransitionGroup>
-            </div>
-          </Transition>
-
-          <h3 class="list-label">适配器<span>{{ packageGroups.length }}</span></h3>
-          <TransitionGroup v-if="packageGroups.length" tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-            <li v-for="group in packageGroups" :key="group.package.id" class="package-item">
-              <button
-                type="button"
-                class="row"
-                :class="{ selected: !installed.selectedId.value && selectedPackage?.id === group.package.id }"
-                :aria-expanded="isExpanded(group.package.id)"
-                @click="togglePackage(group.package.id)"
-              >
-                <MdIcon name="expand_more" class="row-icon chevron" :class="{ open: isExpanded(group.package.id) }" />
-                <span class="row-text">
-                  <strong>{{ group.package.name }} <span class="package-version mono">v{{ group.package.version }}</span></strong>
-                  <PlatformLine :scope="adapterScope(group.package)" />
-                </span>
-                <span class="row-meta">{{ group.instances.length }} 个实例</span>
-              </button>
-              <!-- A package opens its instances in place, pushing the packages below down -->
-              <Transition :css="false" @enter="rowEnter" @leave="rowLeave">
-                <ul v-if="isExpanded(group.package.id)" class="rows instance-rows">
-                  <li v-for="adapter in group.instances" :key="adapter.id">
-                    <button
-                      type="button"
-                      class="row"
-                      :class="{ selected: installed.selectedId.value === adapter.id }"
-                      @click="installed.selectedId.value = adapter.id"
-                    >
-                      <span class="row-text">
-                        <strong>{{ adapter.name }}</strong>
-                        <small>{{ adapter.id }}</small>
-                      </span>
-                      <span class="row-status">
-                        <span class="status-dot" :class="adapterTone(adapter)" aria-hidden="true"></span>
-                        {{ adapterLabel(adapter) }}
-                      </span>
-                    </button>
-                  </li>
-                  <li>
-                    <button
-                      type="button"
-                      class="row add-instance"
-                      :disabled="Boolean(installed.operation.value)"
-                      @click="installed.openInstance(group.package.id)"
-                    >
-                      <MdIcon name="add" />添加实例
-                    </button>
-                  </li>
-                </ul>
-              </Transition>
-            </li>
-          </TransitionGroup>
-          <div v-else-if="!installed.loading.value" class="list-empty">
-            <MdIcon name="extension" />
-            <strong>{{ keyword ? '没有匹配的适配器' : '还没有安装适配器' }}</strong>
-            <button v-if="!keyword" type="button" class="md-button text" @click="setTab('discover')">去发现适配器</button>
-          </div>
-        </template>
-
-        <!-- 发现 · single repositories added directly -->
-        <template v-else-if="discoverView === 'direct'">
-          <header class="list-head">
-            <div class="list-head-text">
-              <strong>单个适配器仓库</strong>
-              <small>不经过目录，按 Shirobot Release 规则直接识别</small>
-            </div>
+        <HubSideCard v-else-if="activeView === 'market'" :title="market.activeSource.value.name" icon="verified" aria-label="当前适配器目录信息">
+          <template #action>
             <button
               type="button"
-              class="md-button tonal icon-only compact"
-              aria-label="重新识别全部仓库"
-              title="重新识别全部仓库"
-              @click="market.refresh"
-            >
-              <MdIcon name="refresh" />
-            </button>
-          </header>
-
-          <TransitionGroup v-if="directList.length" tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-            <li v-for="item in directList" :key="item.repo.id">
-              <button
-                type="button"
-                class="row"
-                :class="{ selected: selectedDirectId === item.repo.id }"
-                @click="selectedDirectId = item.repo.id"
-              >
-                <span class="avatar host" aria-hidden="true">
-                  <GitHubIcon v-if="item.repo.host === 'github'" />
-                  <SiteIcon v-else :domain="item.repo.domain" />
-                </span>
-                <span class="row-text">
-                  <strong>{{ item.entry.name }}</strong>
-                  <small>{{ item.repo.owner }}/{{ item.repo.repo }} · {{ repoHostLabel(item.repo) }}</small>
-                  <PlatformLine :scope="adapterScope(item.entry)" />
-                </span>
-                <span class="row-status">
-                  <span class="status-dot" :class="directTone(item)" aria-hidden="true"></span>
-                  {{ directStatus(item) }}
-                </span>
-              </button>
-              <button
-                type="button"
-                class="row-remove"
-                :aria-label="`移除 ${item.repo.repo}`"
-                title="移除"
-                @click="market.removeDirect(item.repo.id)"
-              >
-                <MdIcon name="close" />
-              </button>
-            </li>
-          </TransitionGroup>
-          <div v-else class="list-empty">
-            <MdIcon name="code" />
-            <strong>{{ keyword ? '没有匹配的仓库' : '还没有直接添加的仓库' }}</strong>
-            <button v-if="!keyword" type="button" class="md-button text" @click="openAddSource('repo')">添加仓库</button>
-          </div>
-        </template>
-
-        <!-- 发现 · catalog -->
-        <template v-else>
-          <header class="list-head">
-            <div class="list-head-text">
-              <strong>{{ market.activeSource.value.name }}</strong>
-              <a
-                v-if="sourceRepo"
-                class="source-link"
-                :href="`https://github.com/${sourceRepo}`"
-                target="_blank"
-                rel="noopener noreferrer"
-              ><GitHubIcon /><span>{{ sourceRepo }}</span></a>
-              <small v-else>{{ market.sourceRepository.value || market.activeSource.value.url || '官方收录的适配器' }}</small>
-            </div>
-            <span v-if="market.entries.value.length && market.generatedAt.value" class="list-head-time">更新于 {{ market.generatedAt.value }}</span>
-            <button
-              type="button"
-              class="md-button tonal icon-only compact"
+              class="md-button outlined icon-only compact"
               :disabled="market.loading.value"
               aria-label="刷新目录"
               title="从当前目录重新拉取"
@@ -228,83 +52,627 @@
             >
               <MdIcon name="refresh" :class="{ spinning: market.loading.value }" />
             </button>
+          </template>
+          <p class="side-source-desc">{{ market.activeSource.value.builtIn ? 'ShirokaProject 官方收录的适配器程序集' : '自定义适配器目录' }}</p>
+          <div class="side-source-meta">
+            <div class="side-source-row">
+              <span>收录数量</span>
+              <strong class="mono">{{ discoverList.length }} / {{ market.entries.value.length }}</strong>
+            </div>
+            <div v-if="market.generatedAt.value" class="side-source-row">
+              <span>目录更新</span>
+              <span class="mono">{{ market.generatedAt.value }}</span>
+            </div>
+            <a
+              v-if="sourceRepo"
+              class="source-link"
+              :href="`https://github.com/${sourceRepo}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="sourceRepo"
+            >
+              <GitHubIcon class="repo-svg" />
+              <span>{{ sourceRepo }}</span>
+            </a>
+          </div>
+        </HubSideCard>
+      </div>
+
+      <!-- Right main column stack: primary panel (hugs content) + optional discover preview card -->
+      <div class="hub-main-stack">
+        <section v-swap="activeView" class="hub-panel panel">
+        <!-- ==================== VIEW 1: 已安装 (程序集 -> 实例) ==================== -->
+        <template v-if="activeView === 'installed'">
+          <HubFilterChips
+            group-id="adapter-installed"
+            label="已安装适配器筛选"
+            :items="installedFilterChips"
+            :model-value="installedFilter"
+            :summary="`${installed.packages.value.length} 个程序集 · ${installed.adapters.value.length} 个实例`"
+            @update:model-value="installedFilter = $event as AdapterFilter"
+          />
+
+          <p v-if="installed.error.value" class="list-note">{{ installed.error.value }}</p>
+
+          <!-- 需要处理 -->
+          <Transition :css="false" @enter="rowEnter" @leave="rowLeave">
+            <div v-if="visibleAttention.length" class="list-group">
+              <h3 class="list-label">需要处理<span class="mono">{{ visibleAttention.length }}</span></h3>
+              <TransitionGroup tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
+                <li v-for="item in visibleAttention" :key="`attention-${item.adapter.id}-${item.kind}`">
+                  <div class="plugin-row">
+                    <button type="button" class="row-main attention-row-main" @click="selectAttention(item)">
+                      <span class="row-icon" :class="item.kind" aria-hidden="true">
+                        <MdIcon :name="item.kind === 'error' ? 'error' : item.kind === 'update' ? 'arrow_upward' : 'restart_alt'" />
+                      </span>
+                      <span class="row-identity">
+                        <span class="row-title-line">
+                          <strong>{{ item.kind === 'update' ? item.adapter.name : item.adapter.name }}</strong>
+                          <span class="meta-chip" :class="item.kind === 'error' ? 'error' : item.kind === 'update' ? 'update' : 'warning'">
+                            {{ item.kind === 'update' ? '程序集更新' : item.kind === 'error' ? '实例异常' : '待重启' }}
+                          </span>
+                        </span>
+                        <small class="row-desc" :class="{ 'is-error': item.kind === 'error' }">{{ item.reason }}</small>
+                      </span>
+                      <span class="row-status">查看详情</span>
+                    </button>
+                  </div>
+                </li>
+              </TransitionGroup>
+            </div>
+          </Transition>
+
+          <!-- 适配器程序集与实例 -->
+          <template v-if="filteredPackageGroups.length">
+            <h3 class="list-label">适配器程序集与实例<span class="mono">{{ filteredPackageGroups.length }}</span></h3>
+            <div class="package-groups">
+              <article
+                v-for="group in filteredPackageGroups"
+                :key="group.package.id"
+                class="adapter-pkg-card"
+                :class="{ selected: detailOpen && detailKind === 'package' && selectedPackage?.id === group.package.id }"
+              >
+                <div class="adapter-pkg-head">
+                  <button
+                    type="button"
+                    class="pkg-chevron-btn"
+                    :aria-expanded="isExpanded(group.package.id)"
+                    :aria-label="`${isExpanded(group.package.id) ? '收起' : '展开'} ${group.package.name} 实例列表`"
+                    @click="toggleExpand(group.package.id)"
+                  >
+                    <MdIcon name="expand_more" class="pkg-chevron-icon" :class="{ open: isExpanded(group.package.id) }" />
+                  </button>
+
+                  <button
+                    type="button"
+                    class="adapter-pkg-main"
+                    @click="openPackageDetail(group.package)"
+                  >
+                    <span class="row-icon" :class="packageIconTone(group)" aria-hidden="true">
+                      <MdIcon :name="updateFor(group.package) ? 'arrow_upward' : group.package.restartRequired ? 'restart_alt' : 'deployed_code'" />
+                    </span>
+
+                    <span class="row-identity">
+                      <span class="row-title-line">
+                        <strong>{{ group.package.name }}</strong>
+                        <span class="meta-chip mono" :class="updateFor(group.package) ? 'update' : 'version'">
+                          v{{ group.package.version }}<template v-if="updateFor(group.package)"> → {{ updateFor(group.package)!.version }}</template>
+                        </span>
+                        <span class="meta-chip category">
+                          {{ group.totalInstances }} 个实例<template v-if="group.runningCount"> · {{ group.runningCount }} 运行中</template>
+                        </span>
+                      </span>
+                      <PlatformLine :scope="adapterScope(group.package)" />
+                    </span>
+
+                    <span class="row-center-meta" aria-hidden="true">
+                      <span v-if="repoOf(group.package, group.marketEntry)" class="center-repo mono" :title="repoOf(group.package, group.marketEntry)">
+                        <GitHubIcon class="col-icon repo-svg" /><span>{{ repoOf(group.package, group.marketEntry) }}</span>
+                      </span>
+                      <span v-if="group.marketEntry?.downloadCount != null || group.marketEntry?.publishedAt" class="center-stats mono">
+                        <span v-if="group.marketEntry?.downloadCount != null" class="stat-item">
+                          <MdIcon name="download" class="col-icon" />{{ formatDownloads(group.marketEntry.downloadCount) }}
+                        </span>
+                        <span v-if="group.marketEntry?.downloadCount != null && group.marketEntry?.publishedAt" class="sep">·</span>
+                        <span v-if="group.marketEntry?.publishedAt">{{ formatAdapterDate(group.marketEntry.publishedAt) }}</span>
+                      </span>
+                    </span>
+                  </button>
+
+                  <div class="adapter-pkg-actions">
+                    <MdSplitButton
+                      label="添加实例"
+                      icon="add"
+                      variant="tonal"
+                      size="compact"
+                      :title="`为 ${group.package.name} 添加实例`"
+                      :menu-label="`${group.package.name} 程序集操作`"
+                      :disabled="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+                      :items="packageMenuItems(group)"
+                      @primary="installed.openInstance(group.package.id)"
+                      @select="key => onPackageMenuSelect(group.package, key)"
+                    />
+                  </div>
+                </div>
+
+                <!-- Concentric nested instances list -->
+                <Transition :css="false" @enter="rowEnter" @leave="rowLeave">
+                  <div v-if="isExpanded(group.package.id)" class="adapter-instances-wrap">
+                    <ul v-if="group.instances.length" class="instance-list">
+                      <li
+                        v-for="adapter in group.instances"
+                        :key="adapter.id"
+                        class="instance-item"
+                        :class="{ selected: detailOpen && detailKind === 'instance' && installed.selectedId.value === adapter.id }"
+                      >
+                        <button
+                          type="button"
+                          class="instance-main"
+                          @click="openInstanceDetail(adapter)"
+                        >
+                          <span class="instance-icon" :class="adapterTone(adapter)" aria-hidden="true">
+                            <MdIcon :name="adapter.error ? 'error' : adapter.restartRequired ? 'restart_alt' : adapter.loaded ? 'play_arrow' : 'pause'" />
+                          </span>
+
+                          <span class="row-identity">
+                            <span class="row-title-line">
+                              <strong>{{ adapter.name }}</strong>
+                              <span class="meta-chip version mono">{{ adapter.id }}</span>
+                              <span class="meta-chip" :class="adapterTone(adapter)">{{ adapterLabel(adapter) }}</span>
+                            </span>
+                            <small v-if="adapter.error" class="row-desc is-error">{{ adapter.error }}</small>
+                            <small v-else-if="adapter.restartRequired" class="row-desc">有待完成的更改，重启宿主后生效</small>
+                          </span>
+                        </button>
+
+                        <div class="row-actions">
+                          <MdSplitButton
+                            label="配置"
+                            icon="settings"
+                            variant="outlined"
+                            size="compact"
+                            :title="`配置 ${adapter.name}`"
+                            :menu-label="`${adapter.name} 实例操作`"
+                            :disabled="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+                            :items="instanceMenuItems(adapter)"
+                            @primary="openInstanceDetail(adapter)"
+                            @select="key => onInstanceMenuSelect(adapter, key)"
+                          />
+                          <el-switch
+                            class="row-switch"
+                            :model-value="adapter.loaded"
+                            :disabled="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+                            :aria-label="`${adapter.loaded ? '停止' : '启动'} ${adapter.name}`"
+                            @change="(value: string | number | boolean) => installed.run(adapter.id, value ? 'start' : 'stop')"
+                          />
+                        </div>
+                      </li>
+                    </ul>
+
+                    <div v-else class="instance-empty">
+                      <span>此适配器程序集暂无实例，创建实例并填写配置后即可启动连接。</span>
+                      <button
+                        type="button"
+                        class="md-button outlined compact"
+                        :disabled="Boolean(installed.operation.value)"
+                        @click="installed.openInstance(group.package.id)"
+                      >
+                        <MdIcon name="add" />添加实例
+                      </button>
+                    </div>
+                  </div>
+                </Transition>
+              </article>
+            </div>
+          </template>
+
+          <div v-else-if="!installed.loading.value" class="list-empty">
+            <MdIcon name="deployed_code" />
+            <strong>{{ keyword ? '没有匹配的适配器或实例' : installedFilter !== 'all' ? '当前筛选下没有适配器' : '还没有安装适配器' }}</strong>
+            <button v-if="installedFilter !== 'all' && !keyword" type="button" class="md-button outlined compact" @click="installedFilter = 'all'">查看全部</button>
+            <button v-else-if="!keyword" type="button" class="md-button filled compact" @click="selectView('market')">去发现适配器</button>
+          </div>
+        </template>
+
+        <!-- ==================== VIEW 2: 适配器市场 ==================== -->
+        <template v-else-if="activeView === 'market'">
+          <header class="market-head">
+            <LayoutGroup id="adapter-market-catalog-tabs">
+              <div class="chip-strip catalog-strip" role="tablist" aria-label="适配器目录">
+                <template v-for="source in market.sources.value" :key="source.id">
+                  <div class="catalog-chip-wrap">
+                    <button
+                      type="button"
+                      role="tab"
+                      class="filter-chip"
+                      :class="{ active: market.activeSource.value.id === source.id }"
+                      :aria-selected="market.activeSource.value.id === source.id"
+                      @click="selectCatalog(source.id)"
+                    >
+                      <motion.span
+                        v-if="market.activeSource.value.id === source.id"
+                        layout-id="adapter-catalog-thumb"
+                        class="filter-chip-bg"
+                        :transition="SPRING_PILL"
+                        aria-hidden="true"
+                      />
+                      <span class="filter-chip-inner">
+                        <MdIcon :name="source.builtIn ? 'verified' : 'folder'" class="chip-icon" />
+                        <span>{{ source.name }}</span>
+                        <span v-if="market.activeSource.value.id === source.id" class="chip-count mono">{{ market.entries.value.length }}</span>
+                      </span>
+                    </button>
+                    <button
+                      v-if="!source.builtIn"
+                      type="button"
+                      class="catalog-remove-btn"
+                      :aria-label="`移除 ${source.name}`"
+                      title="移除目录"
+                      @click.stop="market.removeSource(source.id)"
+                    >
+                      <MdIcon name="close" />
+                    </button>
+                  </div>
+                </template>
+
+                <button
+                  v-if="CUSTOM_MARKET_SOURCES_ENABLED"
+                  type="button"
+                  class="filter-chip add-chip"
+                  @click="openAddSource('catalog')"
+                >
+                  <span class="filter-chip-inner">
+                    <MdIcon name="add" class="chip-icon" />
+                    <span>添加目录</span>
+                  </span>
+                </button>
+              </div>
+            </LayoutGroup>
+
+            <div class="market-head-meta">
+              <a
+                v-if="sourceRepo"
+                class="source-link"
+                :href="`https://github.com/${sourceRepo}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="sourceRepo"
+              >
+                <GitHubIcon class="repo-svg" />
+                <span>{{ sourceRepo }}</span>
+              </a>
+              <span v-if="market.entries.value.length && market.generatedAt.value" class="list-head-time mono">
+                {{ market.generatedAt.value }}
+              </span>
+              <button
+                type="button"
+                class="md-button outlined icon-only compact"
+                :disabled="market.loading.value"
+                aria-label="刷新目录"
+                title="刷新目录"
+                @click="market.refresh"
+              >
+                <MdIcon name="refresh" :class="{ spinning: market.loading.value }" />
+              </button>
+            </div>
           </header>
 
-          <div class="list-filters">
-            <span class="platform-summary">{{ activePlatformLabel }} · {{ discoverList.length }} 个适配器</span>
-            <div class="sort-select">
-              <span>排序</span>
-              <el-select v-model="market.activeSort.value" class="sort-control" aria-label="排序方式">
-                <el-option v-for="option in market.sortOptions" :key="option.value" :label="option.label" :value="option.value" />
-              </el-select>
+          <div class="market-filter-bar">
+            <div v-if="market.platformFilters.value.length" class="platform-pills" role="group" aria-label="适用平台">
+              <button
+                v-for="filter in market.platformFilters.value"
+                :key="filter.id"
+                type="button"
+                class="platform-pill"
+                :class="{ active: market.activePlatform.value === filter.id }"
+                :aria-pressed="market.activePlatform.value === filter.id"
+                :title="filter.description"
+                @click="market.activePlatform.value = filter.id"
+              >
+                <MdIcon :name="filter.icon" class="platform-pill-icon" />
+                <span>{{ filter.label }}</span>
+                <span class="pill-count mono">{{ filter.count }}</span>
+              </button>
+            </div>
+            <span v-else class="market-summary-note">{{ activePlatformLabel }} · {{ discoverList.length }} 个适配器</span>
+
+            <div class="market-selects">
+              <div class="inline-select">
+                <span class="inline-select-label">排序</span>
+                <el-select v-model="market.activeSort.value" class="compact-select" aria-label="排序方式">
+                  <el-option v-for="option in market.sortOptions" :key="option.value" :label="option.label" :value="option.value" />
+                </el-select>
+              </div>
             </div>
           </div>
 
           <p v-if="market.error.value" class="list-note">{{ market.error.value }}</p>
 
-          <TransitionGroup v-if="discoverList.length" tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
-            <li v-for="entry in discoverList" :key="entry.id">
-              <button
-                type="button"
-                class="row catalog-row"
-                :class="{ selected: selectedEntryId === entry.id }"
-                @click="selectedEntryId = entry.id"
-              >
-                <span class="row-text">
-                  <strong>{{ entry.name }}</strong>
-                  <small v-if="entry.description">{{ entry.description }}</small>
+          <!-- Unified 2-column M3 card grid matching PluginsHub -->
+          <div v-if="discoverList.length" class="market-grid">
+            <button
+              v-for="entry in discoverList"
+              :key="entry.id"
+              type="button"
+              class="market-card"
+              :class="{ selected: detailOpen && detailKind === 'market' && selectedEntryId === entry.id }"
+              @click="openMarketDetail(entry)"
+            >
+              <div class="market-card-top">
+                <span
+                  class="row-icon"
+                  :class="entry.installedVersion ? 'regular' : 'update'"
+                  aria-hidden="true"
+                >
+                  <MdIcon :name="entry.installedVersion ? 'check_circle' : 'download'" />
                 </span>
-                <span v-if="entry.installedVersion" class="row-status">已安装</span>
-                <span v-else-if="entry.downloadCount !== null" class="row-meta"><MdIcon name="download" />{{ entry.downloadCount }}</span>
+
+                <div class="market-card-head">
+                  <div class="market-card-title">
+                    <strong>{{ entry.name }}</strong>
+                    <span v-if="entry.version" class="meta-chip version mono">v{{ entry.version }}</span>
+                  </div>
+                  <div class="market-card-author">
+                    <span>{{ entry.authors.join('、') || '未知作者' }}</span>
+                  </div>
+                </div>
+
+                <span v-if="entry.installedVersion" class="market-badge installed">已安装</span>
+                <span v-else-if="entry.downloadCount !== null" class="market-downloads mono">
+                  <MdIcon name="download" class="col-icon" />{{ formatDownloads(entry.downloadCount) }}
+                </span>
+              </div>
+
+              <p v-if="entry.description" class="market-card-desc">{{ entry.description }}</p>
+
+              <div class="market-card-foot">
                 <PlatformLine :scope="adapterScope(entry)" />
-              </button>
-            </li>
-          </TransitionGroup>
+                <span v-if="entry.publishedAt" class="market-card-date mono">
+                  {{ formatAdapterDate(entry.publishedAt) }}
+                </span>
+              </div>
+            </button>
+          </div>
           <div v-else-if="!market.loading.value" class="list-empty">
             <MdIcon name="search" />
             <strong>{{ discoverEmptyText }}</strong>
           </div>
-
         </template>
-      </div>
 
-      <div v-swap="detailSwapKey" class="detail-pane panel">
-        <AdapterDetail
-          v-if="tab === 'installed' && installed.selected.value"
-          :adapter="installed.selected.value"
-          :market-entry="selectedPackage ? marketEntryFor(selectedPackage) : marketEntryFor(installed.selected.value)"
-          :package-name="selectedPackage?.name ?? installed.selected.value.packageId ?? ''"
-          :busy="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
-          :operation="currentOperation"
-          @run="action => installed.run(installed.selectedId.value, action)"
-          @config="configOpen = true"
-        />
-        <AdapterPackageDetail
-          v-else-if="tab === 'installed' && selectedPackage"
-          :pkg="selectedPackage"
-          :market-entry="marketEntryFor(selectedPackage)"
-          :instance-count="instancesOf(selectedPackage.id).length"
-          :update="updateFor(selectedPackage)"
-          :busy="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
-          :controls="installed.packageControls.value"
-          :operation="packageOperation"
-          @update="prepareUpdate(selectedPackage)"
-          @run="action => installed.runPackage(selectedPackage!.id, action)"
-          @remove="installed.removePackage(selectedPackage.id)"
-        />
-        <AdapterMarketDetail
-          v-else-if="tab === 'discover'"
-          :entry="selectedEntry ? withInstalledVersion(selectedEntry) : null"
-          :preparing="Boolean(market.busyId.value)"
-          :origin="discoverView === 'direct' ? '直接添加的仓库' : market.activeSource.value.name"
-          @install="selectedEntry && market.prepare(selectedEntry)"
-        />
-        <div v-if="!detailHasContent" class="list-empty">
-          <MdIcon name="extension" />
-          <strong>{{ tab === 'discover' && !activeDiscoverCount ? '这里暂时没有可安装的适配器' : '选择一个适配器查看详情' }}</strong>
+        <!-- ==================== VIEW 3: 单个仓库 ==================== -->
+        <template v-else>
+          <header class="direct-head">
+            <div class="direct-head-text">
+              <strong>单个适配器仓库</strong>
+              <small>不经过目录，按 Shirobot Release 规则直接识别 GitHub / Gitea / 自建仓库</small>
+            </div>
+            <div class="direct-head-actions">
+              <button
+                v-if="CUSTOM_MARKET_SOURCES_ENABLED"
+                type="button"
+                class="md-button outlined compact"
+                @click="openAddSource('repo')"
+              >
+                <MdIcon name="add" /><span>添加仓库</span>
+              </button>
+              <button
+                type="button"
+                class="md-button outlined icon-only compact"
+                aria-label="重新识别全部仓库"
+                title="重新识别全部仓库"
+                @click="market.refresh"
+              >
+                <MdIcon name="refresh" />
+              </button>
+            </div>
+          </header>
+
+          <TransitionGroup v-if="directList.length" tag="ul" class="rows" :css="false" @enter="rowEnter" @leave="rowLeave">
+            <li
+              v-for="item in directList"
+              :key="item.repo.id"
+              :class="{ selected: detailOpen && detailKind === 'market' && selectedDirectId === item.repo.id }"
+            >
+              <div class="plugin-row">
+                <button
+                  type="button"
+                  class="row-main direct-row-main"
+                  :class="{ selected: detailOpen && detailKind === 'market' && selectedDirectId === item.repo.id }"
+                  @click="openDirectDetail(item)"
+                >
+                  <span class="avatar host" aria-hidden="true">
+                    <GitHubIcon v-if="item.repo.host === 'github'" />
+                    <SiteIcon v-else :domain="item.repo.domain" />
+                  </span>
+                  <span class="row-identity">
+                    <span class="row-title-line">
+                      <strong>{{ item.entry.name }}</strong>
+                      <span v-if="item.entry.version && item.entry.version !== '—'" class="meta-chip version mono">v{{ item.entry.version }}</span>
+                    </span>
+                    <small class="row-desc mono">{{ item.repo.owner }}/{{ item.repo.repo }} · {{ repoHostLabel(item.repo) }}</small>
+                    <PlatformLine :scope="adapterScope(item.entry)" />
+                  </span>
+                  <span class="row-status">
+                    <span class="status-dot" :class="directTone(item)" aria-hidden="true"></span>
+                    {{ directStatus(item) }}
+                  </span>
+                </button>
+                <div class="row-actions">
+                  <button
+                    type="button"
+                    class="row-remove-btn"
+                    :aria-label="`移除 ${item.repo.repo}`"
+                    title="移除"
+                    @click.stop="market.removeDirect(item.repo.id)"
+                  >
+                    <MdIcon name="close" />
+                  </button>
+                </div>
+              </div>
+            </li>
+          </TransitionGroup>
+          <div v-else class="list-empty">
+            <MdIcon name="code" />
+            <strong>{{ keyword ? '没有匹配的仓库' : '还没有直接添加的仓库' }}</strong>
+            <button v-if="!keyword && CUSTOM_MARKET_SOURCES_ENABLED" type="button" class="md-button outlined compact" @click="openAddSource('repo')">
+              <MdIcon name="add" />添加仓库
+            </button>
+          </div>
+        </template>
+        </section>
+      </div>
+    </div>
+
+    <!-- Centered detail modal: clean Config (vertical category panel + form) or Detail view -->
+    <el-dialog
+      v-model="detailOpen"
+      class="hub-detail-dialog"
+      :width="detailKind === 'instance' && installed.selected.value && detailMode === 'config' ? 'min(980px, 94vw)' : 'min(560px, 92vw)'"
+      align-center
+      :show-close="false"
+      append-to-body
+    >
+      <div v-swap="detailSwapKey" class="dialog-shell">
+        <header class="dialog-header">
+          <div v-if="detailKind === 'instance' && installed.selected.value" class="dialog-head-info">
+            <span
+              class="dialog-head-icon"
+              :class="installed.selected.value.error ? 'error' : installed.selected.value.restartRequired ? 'warning' : installed.selected.value.loaded ? 'regular' : ''"
+              aria-hidden="true"
+            >
+              <MdIcon :name="installed.selected.value.error ? 'error' : installed.selected.value.restartRequired ? 'restart_alt' : installed.selected.value.loaded ? 'play_arrow' : 'pause'" />
+            </span>
+            <div class="dialog-head-text">
+              <div class="dialog-head-title-row">
+                <h2>{{ installed.selected.value.name }}</h2>
+                <span class="dialog-ver-chip mono">{{ installed.selected.value.id }}</span>
+                <span class="dialog-status-chip" :class="adapterTone(installed.selected.value)">
+                  {{ adapterLabel(installed.selected.value) }}
+                </span>
+              </div>
+              <p>{{ selectedPackage?.name ?? installed.selected.value.packageId ?? '适配器实例' }}</p>
+            </div>
+          </div>
+
+          <div v-else-if="detailKind === 'package' && selectedPackage" class="dialog-head-info">
+            <span class="dialog-head-icon" :class="updateFor(selectedPackage) ? 'update' : 'regular'" aria-hidden="true">
+              <MdIcon :name="updateFor(selectedPackage) ? 'arrow_upward' : 'deployed_code'" />
+            </span>
+            <div class="dialog-head-text">
+              <div class="dialog-head-title-row">
+                <h2>{{ selectedPackage.name }}</h2>
+                <span class="dialog-ver-chip mono">v{{ selectedPackage.version }}</span>
+                <span class="dialog-status-chip">{{ instancesOf(selectedPackage.id).length }} 个实例</span>
+              </div>
+              <p>适配器程序集 · {{ selectedPackage.id }}</p>
+            </div>
+          </div>
+
+          <div v-else-if="selectedEntry" class="dialog-head-info">
+            <span class="dialog-head-icon regular" aria-hidden="true"><MdIcon name="deployed_code" /></span>
+            <div class="dialog-head-text">
+              <div class="dialog-head-title-row">
+                <h2>{{ selectedEntry.name }}</h2>
+                <span v-if="selectedEntry.version && selectedEntry.version !== '—'" class="dialog-ver-chip mono">v{{ selectedEntry.version }}</span>
+              </div>
+              <p>{{ activeView === 'direct' ? '直接添加的仓库' : market.activeSource.value.name }}</p>
+            </div>
+          </div>
+          <span v-else></span>
+
+          <div class="dialog-head-actions">
+            <div v-if="detailKind === 'instance' && installed.selected.value" class="dialog-mode-tabs" role="tablist" aria-label="切换视图">
+              <button
+                type="button"
+                role="tab"
+                class="dialog-mode-tab"
+                :class="{ active: detailMode === 'config' }"
+                :aria-selected="detailMode === 'config'"
+                @click="detailMode = 'config'"
+              >配置</button>
+              <button
+                type="button"
+                role="tab"
+                class="dialog-mode-tab"
+                :class="{ active: detailMode === 'detail' }"
+                :aria-selected="detailMode === 'detail'"
+                @click="detailMode = 'detail'"
+              >详情</button>
+            </div>
+            <el-switch
+              v-if="detailKind === 'instance' && installed.selected.value"
+              :model-value="installed.selected.value.loaded"
+              :disabled="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+              :aria-label="installed.selected.value.loaded ? '停止实例' : '启动实例'"
+              @change="(value: string | number | boolean) => installed.run(installed.selectedId.value, value ? 'start' : 'stop')"
+            />
+            <button type="button" class="drawer-close-btn" aria-label="关闭详情" @click="detailOpen = false">
+              <MdIcon name="close" />
+            </button>
+          </div>
+        </header>
+
+        <!-- Instance Workspace: Config (vertical category panel + form) or Detail view -->
+        <template v-if="detailKind === 'instance' && installed.selected.value">
+          <div v-if="detailMode === 'config'" class="dialog-config-body" aria-label="适配器实例配置">
+            <InlinePluginConfig
+              :key="installed.selected.value.id"
+              target="adapter"
+              :plugin-id="installed.selected.value.id"
+              :plugin-name="installed.selected.value.name"
+              :plugin-version="selectedPackage?.version ?? ''"
+              @instance-saved="followRenamedInstance"
+            >
+              <template v-if="installed.selected.value.loaded" #side-actions>
+                <AdapterActions
+                  :id="installed.selected.value.id"
+                  :loaded="installed.selected.value.loaded"
+                  :busy="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+                  compact
+                />
+              </template>
+            </InlinePluginConfig>
+          </div>
+          <div v-else class="dialog-single-body">
+            <AdapterDetail
+              :adapter="installed.selected.value"
+              :market-entry="selectedPackage ? marketEntryFor(selectedPackage) : marketEntryFor(installed.selected.value)"
+              :package-name="selectedPackage?.name ?? installed.selected.value.packageId ?? ''"
+              :busy="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+              :operation="currentOperation"
+              @run="handleInstanceAction"
+              @config="detailMode = 'config'"
+            />
+          </div>
+        </template>
+
+        <!-- Package Single Pane -->
+        <div v-else-if="detailKind === 'package' && selectedPackage" class="dialog-single-body">
+          <AdapterPackageDetail
+            :pkg="selectedPackage"
+            :market-entry="marketEntryFor(selectedPackage)"
+            :instance-count="instancesOf(selectedPackage.id).length"
+            :update="updateFor(selectedPackage)"
+            :busy="Boolean(installed.operation.value) || Boolean(market.busyId.value)"
+            :controls="installed.packageControls.value"
+            :operation="packageOperation"
+            @update="prepareUpdate(selectedPackage)"
+            @run="action => installed.runPackage(selectedPackage!.id, action)"
+            @remove="removeSelectedPackage"
+          />
+        </div>
+
+        <!-- Market / Direct Single Pane -->
+        <div v-else-if="selectedEntry" class="dialog-single-body">
+          <AdapterMarketDetail
+            :entry="withInstalledVersion(selectedEntry)"
+            :preparing="Boolean(market.busyId.value)"
+            :origin="activeView === 'direct' ? '直接添加的仓库' : market.activeSource.value.name"
+            @install="market.prepare(selectedEntry)"
+          />
         </div>
       </div>
-    </section>
+    </el-dialog>
 
     <AdapterInstallDialog
       :visible="installed.installVisible.value"
@@ -333,7 +701,7 @@
       @confirm="confirmMarketInstall"
     />
 
-    <!-- The install dialog's frame (24px padding for its large corners), over a plain backdrop -->
+    <!-- Add Adapter Instance Dialog -->
     <el-dialog
       v-model="installed.instanceVisible.value"
       title="添加适配器实例"
@@ -361,7 +729,7 @@
       </template>
     </el-dialog>
 
-    <!-- Config workspace: same editor as plugins, without routes -->
+    <!-- Full Config Workspace fallback -->
     <PluginConfigDialog
       v-model:visible="configOpen"
       target="adapter"
@@ -382,40 +750,53 @@
 </template>
 
 <script setup lang="ts">
-import { rowEnter, rowLeave, vIndicator, vSwap } from '../../features/motion'
-import RestartNotice from '../../layout/components/RestartNotice.vue'
-import AutoUpdateToggle from '../../components/AutoUpdateToggle.vue'
+import '../../styles/hub-dialog.css'
 import { computed, ref, watch } from 'vue'
+import { LayoutGroup, motion } from 'motion-v'
 import { ElMessage } from 'element-plus'
 import { useRoute, useRouter } from 'vue-router'
+import { rowEnter, rowLeave, vSwap } from '../../features/motion'
+import { SPRING_PILL } from '../../features/motionPresets'
+import RestartNotice from '../../layout/components/RestartNotice.vue'
+import AutoUpdateToggle from '../../components/AutoUpdateToggle.vue'
 import GitHubIcon from '../../components/GitHubIcon.vue'
+import HubFilterChips, { type HubFilterChip } from '../../components/hub/HubFilterChips.vue'
+import HubNavRail, { type HubNavItem } from '../../components/hub/HubNavRail.vue'
+import HubSideCard from '../../components/hub/HubSideCard.vue'
 import MdIcon from '../../components/MdIcon.vue'
+import MdSplitButton, { type SplitMenuItem } from '../../components/MdSplitButton.vue'
 import SiteIcon from '../../components/SiteIcon.vue'
-import PlatformFilters from '../../components/PlatformFilters.vue'
 import PlatformLine from '../../components/PlatformLine.vue'
-import { adapterScope, findAdapterMarketEntry } from '../../features/adapters/market'
+import { adapterScope, findAdapterMarketEntry, formatAdapterDate } from '../../features/adapters/market'
 import type { AdapterMarketEntry, AdapterStatus } from '../../api'
 import { CUSTOM_MARKET_SOURCES_ENABLED, githubRepoOf, repoHostLabel, type ParsedRepository, type SourceType } from '../../features/plugins/catalogSources'
 import { isInstallableEntry, useAdapterMarketPage, type DirectAdapterEntry } from '../adapterMarket/AdapterMarket'
 import PluginConfigDialog from '../pluginConfig/components/PluginConfigDialog.vue'
 import AddSourceDialog from '../plugins/components/AddSourceDialog.vue'
-import SourceRail from '../plugins/components/SourceRail.vue'
+import InlinePluginConfig from '../plugins/components/InlinePluginConfig.vue'
 import { useAdaptersPage } from './Adapters'
 import AdapterDetail from './components/AdapterDetail.vue'
+import AdapterActions from './components/AdapterActions.vue'
 import AdapterInstallDialog from './components/AdapterInstallDialog.vue'
 import AdapterMarketDetail from './components/AdapterMarketDetail.vue'
 import AdapterPackageDetail from './components/AdapterPackageDetail.vue'
 
 type HubTab = 'installed' | 'discover'
+type HubView = 'installed' | 'market' | 'direct'
+type AdapterFilter = 'all' | 'attention' | 'running' | 'stopped'
 
 const route = useRoute()
 const router = useRouter()
 
-// Both halves reuse the existing page composables; this page only arranges them.
 const installed = useAdaptersPage()
 const market = useAdapterMarketPage()
 
 const tab = computed<HubTab>(() => route.query.tab === 'discover' ? 'discover' : 'installed')
+const discoverView = ref<'catalog' | 'direct'>('catalog')
+const activeView = computed<HubView>(() => {
+  if (tab.value === 'installed') return 'installed'
+  return discoverView.value === 'direct' ? 'direct' : 'market'
+})
 
 function setTab(next: HubTab) {
   const query = { ...route.query }
@@ -424,18 +805,20 @@ function setTab(next: HubTab) {
   void router.replace({ query })
 }
 
-// One search box: the installed list filters locally, the catalog uses the market's keyword.
-// The host's rule (AdapterPackageManager.ValidateInstanceId), checked as you type rather than after submitting.
-const instanceIdError = computed(() => {
-  const id = installed.instanceId.value.trim()
-  // Name what is wrong, since the hint below already states the rule.
-  const invalid = [...new Set(id.replace(/[A-Za-z0-9._-]/g, ''))].map(character => character === ' ' ? '空格' : character)
-  return invalid.length ? `不能包含：${invalid.join(' ')}` : ''
-})
-
-function createInstance() {
-  if (!instanceIdError.value) void installed.createInstance()
+function selectView(view: HubView) {
+  if (view === 'installed') {
+    setTab('installed')
+    return
+  }
+  discoverView.value = view === 'direct' ? 'direct' : 'catalog'
+  setTab('discover')
 }
+
+const searchPlaceholder = computed(() => {
+  if (activeView.value === 'installed') return '搜索适配器或实例'
+  if (activeView.value === 'direct') return '搜索已添加仓库'
+  return '搜索适配器或平台'
+})
 
 const installedKeyword = ref('')
 const keyword = computed({
@@ -446,67 +829,65 @@ const keyword = computed({
   }
 })
 
+// Instance ID validation
+const instanceIdError = computed(() => {
+  const id = installed.instanceId.value.trim()
+  const invalid = [...new Set(id.replace(/[A-Za-z0-9._-]/g, ''))].map(character => character === ' ' ? '空格' : character)
+  return invalid.length ? `不能包含：${invalid.join(' ')}` : ''
+})
+
+function createInstance() {
+  if (!instanceIdError.value) void installed.createInstance()
+}
+
+// Package -> Instance expansion (default expanded so instances are immediately actionable)
 const selectedPackageId = ref('')
-const expandedPackages = ref<string[]>([])
+const collapsedPackages = ref<string[]>([])
+const installedFilter = ref<AdapterFilter>('all')
+const detailOpen = ref(false)
+const detailMode = ref<'config' | 'detail'>('config')
+const detailKind = ref<'instance' | 'package' | 'market'>('instance')
+
 const packageOf = (adapter: AdapterStatus) => adapter.packageId || adapter.id
 const instancesOf = (packageId: string) => installed.adapters.value.filter(item => packageOf(item) === packageId)
-const isExpanded = (id: string) => Boolean(keyword.value) || expandedPackages.value.includes(id)
-function selectPackage(id: string) {
-  selectedPackageId.value = id
-  installed.selectedId.value = ''
+const isExpanded = (id: string) => Boolean(keyword.value) || installedFilter.value !== 'all' || !collapsedPackages.value.includes(id)
+
+function toggleExpand(id: string) {
+  if (collapsedPackages.value.includes(id)) {
+    collapsedPackages.value = collapsedPackages.value.filter(item => item !== id)
+  } else {
+    collapsedPackages.value = [...collapsedPackages.value, id]
+  }
 }
-// First click on a package selects it; clicking the already-selected package folds/unfolds it.
-function togglePackage(id: string) {
-  const alreadySelected = !installed.selectedId.value && selectedPackage.value?.id === id
-  if (!expandedPackages.value.includes(id)) expandedPackages.value.push(id)
-  else if (alreadySelected) expandedPackages.value = expandedPackages.value.filter(item => item !== id)
-  selectPackage(id)
-}
+
 watch(installed.selectedId, id => {
   const adapter = installed.adapters.value.find(item => item.id === id)
   if (!adapter) return
   selectedPackageId.value = packageOf(adapter)
-  if (!expandedPackages.value.includes(selectedPackageId.value)) expandedPackages.value.push(selectedPackageId.value)
 })
+
 const selectedPackage = computed(() => installed.packages.value.find(item => item.id === selectedPackageId.value) ?? installed.packages.value[0] ?? null)
-// What the detail pane is showing; when it changes the pane's content settles in.
-const detailSwapKey = computed(() => tab.value === 'installed'
-  ? `installed:${installed.selectedId.value || `package:${selectedPackage.value?.id ?? ''}`}`
-  : `discover:${selectedEntry.value?.id ?? ''}`)
-function selectAttention(item: { adapter: AdapterStatus; kind: string }) {
-  if (item.kind === 'update' || !installed.adapters.value.some(adapter => adapter.id === item.adapter.id)) {
-    const id = packageOf(item.adapter)
-    if (!expandedPackages.value.includes(id)) expandedPackages.value.push(id)
-    selectPackage(id)
-  } else installed.selectedId.value = item.adapter.id
-}
-// Older hosts report no package switch; treat the package as on there.
-const packageOperation = computed(() => {
-  const [id, action] = installed.operation.value.split(':')
-  return selectedPackage.value && id === selectedPackage.value.id ? action ?? '' : ''
-})
-// Reload first, then select: selecting a new ID before the list has it would empty the panel and dialog for a moment.
-async function followRenamedInstance(id: string) {
-  await installed.loadAdapters()
-  installed.selectedId.value = id
-}
-function prepareUpdate(adapter: AdapterStatus) {
-  const entry = updateFor(adapter)
-  if (entry) void market.prepare(entry)
-}
-const packageGroups = computed(() => {
-  const query = installedKeyword.value.trim().toLowerCase()
-  return installed.packages.value.map(pkg => ({ package: pkg, instances: instancesOf(pkg.id) }))
-    .filter(group => !query || [group.package.name, group.package.id, group.package.platform, ...group.instances.flatMap(item => [item.name, item.id])].some(value => value.toLowerCase().includes(query)))
-})
 
 const marketEntries = computed(() => [...market.entries.value, ...market.directEntries.value.map(item => item.entry)])
 const marketEntryFor = (adapter: AdapterStatus) => findAdapterMarketEntry(adapter, marketEntries.value)
 
-/** Catalog entry offering a newer version of an installed adapter */
 function updateFor(adapter: AdapterStatus): AdapterMarketEntry | null {
   const entry = marketEntryFor(adapter)
   return entry && isInstallableEntry({ ...entry, installedVersion: adapter.version }) ? entry : null
+}
+
+function formatRepoShort(repository?: string) {
+  if (!repository) return ''
+  return repository.replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '')
+}
+
+function repoOf(pkg: AdapterStatus, entry?: AdapterMarketEntry | null) {
+  return formatRepoShort(entry?.repository || pkg.repository)
+}
+
+function formatDownloads(count: number) {
+  if (count >= 10000) return `${(count / 10000).toFixed(1)}万`
+  return String(count)
 }
 
 function adapterTone(adapter: AdapterStatus) {
@@ -521,7 +902,6 @@ function adapterLabel(adapter: AdapterStatus) {
   return adapter.loaded ? '运行中' : '已停止'
 }
 
-// Packages with a newer version in the catalog
 const adapterUpdateCount = computed(() => installed.packages.value.filter(pkg => updateFor(pkg)).length)
 
 const attention = computed(() => {
@@ -540,16 +920,218 @@ const attention = computed(() => {
   return items
 })
 
+const hasErrorAttention = computed(() => attention.value.some(item => item.kind === 'error'))
+
+const visibleAttention = computed(() => {
+  if (installedFilter.value === 'running' || installedFilter.value === 'stopped') return []
+  const query = installedKeyword.value.trim().toLowerCase()
+  if (!query) return attention.value
+  return attention.value.filter(item =>
+    [item.adapter.name, item.adapter.id, item.adapter.packageId ?? '', item.reason].some(v => v.toLowerCase().includes(query))
+  )
+})
+
+const navItems = computed<HubNavItem[]>(() => {
+  const items: HubNavItem[] = [
+    { key: 'installed', label: '已安装', icon: 'deployed_code', count: installed.packages.value.length },
+    { key: 'market', label: '适配器市场', icon: 'download', count: market.entries.value.length }
+  ]
+  if (CUSTOM_MARKET_SOURCES_ENABLED || market.directEntries.value.length > 0) {
+    items.push({ key: 'direct', label: '单个仓库', icon: 'code', count: market.directEntries.value.length || null })
+  }
+  return items
+})
+
+const installedFilterChips = computed<HubFilterChip[]>(() => {
+  const running = installed.adapters.value.filter(a => a.loaded).length
+  const stopped = installed.adapters.value.filter(a => !a.loaded).length
+  return [
+    { key: 'all', label: '全部', count: installed.packages.value.length },
+    {
+      key: 'attention',
+      label: '需要处理',
+      count: attention.value.length,
+      dotTone: attention.value.length > 0 ? (hasErrorAttention.value ? 'error' : 'primary') : ''
+    },
+    { key: 'running', label: '运行中', count: running },
+    { key: 'stopped', label: '已停止', count: stopped }
+  ]
+})
+
+const filteredPackageGroups = computed(() => {
+  const query = installedKeyword.value.trim().toLowerCase()
+  return installed.packages.value
+    .map(pkg => {
+      const allInstances = instancesOf(pkg.id)
+      const pkgMatchesQuery = !query || [pkg.name, pkg.id, pkg.platform ?? ''].some(v => v.toLowerCase().includes(query))
+      const matchedInstances = allInstances.filter(inst => {
+        if (installedFilter.value === 'running' && !inst.loaded) return false
+        if (installedFilter.value === 'stopped' && inst.loaded) return false
+        if (installedFilter.value === 'attention' && !inst.error && !inst.restartRequired && !updateFor(pkg)) return false
+        if (!query) return true
+        return pkgMatchesQuery || [inst.name, inst.id].some(v => v.toLowerCase().includes(query))
+      })
+      const hasAttention = Boolean(updateFor(pkg) || pkg.restartRequired || pkg.error || allInstances.some(i => i.error || i.restartRequired))
+      return {
+        package: pkg,
+        marketEntry: marketEntryFor(pkg),
+        totalInstances: allInstances.length,
+        runningCount: allInstances.filter(i => i.loaded).length,
+        instances: matchedInstances,
+        pkgMatchesQuery,
+        hasAttention
+      }
+    })
+    .filter(group => {
+      if (installedFilter.value === 'attention') return group.hasAttention && (group.pkgMatchesQuery || group.instances.length > 0)
+      if (installedFilter.value === 'running' || installedFilter.value === 'stopped') return group.instances.length > 0
+      return group.pkgMatchesQuery || group.instances.length > 0
+    })
+})
+
+function packageIconTone(group: (typeof filteredPackageGroups.value)[number]) {
+  if (group.package.error) return 'error'
+  if (updateFor(group.package)) return 'update'
+  if (group.package.restartRequired) return 'warning'
+  return group.runningCount > 0 ? 'regular' : 'muted'
+}
+
+function packageMenuItems(group: (typeof filteredPackageGroups.value)[number]): SplitMenuItem[] {
+  const pkg = group.package
+  const update = updateFor(pkg)
+  const items: SplitMenuItem[] = [
+    { key: 'detail', label: '程序集详情', icon: 'description', hint: `v${pkg.version} · ${group.totalInstances} 个实例` }
+  ]
+  if (update) {
+    items.push({ key: 'update', label: `更新至 v${update.version}`, icon: 'arrow_upward', hint: '所有同包实例生效' })
+  }
+  if (installed.packageControls.value) {
+    items.push({ key: 'reload', label: '重载程序集', icon: 'refresh' })
+  }
+  items.push({
+    key: 'toggle',
+    label: isExpanded(pkg.id) ? '收起实例列表' : '展开实例列表',
+    icon: 'expand_more'
+  })
+  items.push({
+    key: 'remove',
+    label: '删除适配器包',
+    icon: 'delete',
+    danger: true,
+    dividerBefore: true
+  })
+  return items
+}
+
+function onPackageMenuSelect(pkg: AdapterStatus, key: string) {
+  if (key === 'detail') openPackageDetail(pkg)
+  else if (key === 'update') prepareUpdate(pkg)
+  else if (key === 'reload') void installed.runPackage(pkg.id, 'reload')
+  else if (key === 'toggle') toggleExpand(pkg.id)
+  else if (key === 'remove') void installed.removePackage(pkg.id)
+}
+
+function instanceMenuItems(adapter: AdapterStatus): SplitMenuItem[] {
+  return [
+    { key: 'toggle', label: adapter.loaded ? '停止实例' : '启动实例', icon: adapter.loaded ? 'pause' : 'play_arrow' },
+    { key: 'reload', label: '重载实例', icon: 'refresh', disabled: !adapter.loaded },
+    { key: 'delete', label: '删除实例', icon: 'delete', danger: true, dividerBefore: true }
+  ]
+}
+
+function onInstanceMenuSelect(adapter: AdapterStatus, key: string) {
+  if (key === 'toggle') void installed.run(adapter.id, adapter.loaded ? 'stop' : 'start')
+  else if (key === 'reload') void installed.run(adapter.id, 'reload')
+  else if (key === 'delete') void installed.run(adapter.id, 'delete')
+}
+
+// Modal triggers
+function openPackageDetail(pkg: AdapterStatus) {
+  selectedPackageId.value = pkg.id
+  installed.selectedId.value = ''
+  detailKind.value = 'package'
+  detailOpen.value = true
+}
+
+function openInstanceDetail(adapter: AdapterStatus) {
+  selectedPackageId.value = packageOf(adapter)
+  installed.selectedId.value = adapter.id
+  detailKind.value = 'instance'
+  detailMode.value = 'config'
+  detailOpen.value = true
+}
+
+function openMarketDetail(entry: AdapterMarketEntry) {
+  selectedEntryId.value = entry.id
+  detailKind.value = 'market'
+  detailOpen.value = true
+}
+
+function openDirectDetail(item: DirectAdapterEntry) {
+  selectedDirectId.value = item.repo.id
+  detailKind.value = 'market'
+  detailOpen.value = true
+}
+
+function selectAttention(item: { adapter: AdapterStatus; kind: string }) {
+  if (item.kind === 'update' || !installed.adapters.value.some(adapter => adapter.id === item.adapter.id)) {
+    const pkg = installed.packages.value.find(p => p.id === packageOf(item.adapter))
+    if (pkg) openPackageDetail(pkg)
+  } else {
+    openInstanceDetail(item.adapter)
+  }
+}
+
+async function handleInstanceAction(action: 'start' | 'stop' | 'reload' | 'delete') {
+  const id = installed.selectedId.value
+  await installed.run(id, action)
+  if (action === 'delete' && !installed.adapters.value.some(a => a.id === id)) {
+    detailOpen.value = false
+  }
+}
+
+async function removeSelectedPackage() {
+  if (!selectedPackage.value) return
+  const id = selectedPackage.value.id
+  await installed.removePackage(id)
+  if (!installed.packages.value.some(p => p.id === id)) {
+    detailOpen.value = false
+  }
+}
+
+const packageOperation = computed(() => {
+  const [id, action] = installed.operation.value.split(':')
+  return selectedPackage.value && id === selectedPackage.value.id ? action ?? '' : ''
+})
+
 const currentOperation = computed(() => {
   const [id, action] = installed.operation.value.split(':')
   return id === installed.selectedId.value ? action ?? '' : ''
 })
 
-// Keep installed entries visible, after the current market sort, as on the plugin page.
+const detailSwapKey = computed(() => {
+  if (detailKind.value === 'instance') return `instance:${installed.selectedId.value}`
+  if (detailKind.value === 'package') return `package:${selectedPackage.value?.id ?? ''}`
+  return `market:${selectedEntry.value?.id ?? ''}`
+})
+
+async function followRenamedInstance(id: string) {
+  await installed.loadAdapters()
+  installed.selectedId.value = id
+}
+
+function prepareUpdate(adapter: AdapterStatus) {
+  const entry = updateFor(adapter)
+  if (entry) void market.prepare(entry)
+}
+
+// ---------- Market & Direct ----------
+
 function withInstalledVersion(entry: AdapterMarketEntry): AdapterMarketEntry {
   const pkg = installed.packages.value.find(item => findAdapterMarketEntry(item, [entry]))
   return pkg ? { ...entry, installedVersion: pkg.version } : entry
 }
+
 const discoverList = computed(() => market.filtered.value.map(withInstalledVersion)
   .sort((a, b) => Number(Boolean(a.installedVersion)) - Number(Boolean(b.installedVersion))))
 const activePlatformLabel = computed(() => market.platformFilters.value.find(filter => filter.id === market.activePlatform.value)?.label)
@@ -557,21 +1139,15 @@ const discoverEmptyText = computed(() => market.entries.value.length ? '没有�
 
 const configOpen = ref(false)
 
-// A link such as /adapters?config=<id> opens the window for that instance once the list
-// has it, then drops the query so a reload stays put.
 watch([() => route.query.config, () => installed.adapters.value], ([id, adapters]) => {
   if (typeof id !== 'string' || !id || !adapters.length) return
-  if (adapters.some(item => item.id === id)) {
-    installed.selectedId.value = id
-    configOpen.value = true
+  const target = adapters.find(item => item.id === id)
+  if (target) {
+    openInstanceDetail(target)
   }
   void router.replace({ path: '/adapters' })
 }, { immediate: true })
 
-// ---------- 发现: source rail ----------
-
-/** What the middle list shows: the active catalog, or the directly added repositories. */
-const discoverView = ref<'catalog' | 'direct'>('catalog')
 const addSourceOpen = ref(false)
 const addSourceType = ref<SourceType>('repo')
 
@@ -588,12 +1164,14 @@ function openAddSource(type: SourceType) {
 
 function addRepo(repo: ParsedRepository) {
   discoverView.value = 'direct'
+  setTab('discover')
   const item = market.addDirect(repo)
   selectedDirectId.value = item.repo.id
 }
 
 function addCatalog(name: string, url: string) {
   discoverView.value = 'catalog'
+  setTab('discover')
   market.addSource(name, url)
 }
 
@@ -619,7 +1197,6 @@ function directStatus(item: DirectAdapterEntry) {
   return item.entry.health === 'error' ? '无法访问' : '无合规发布'
 }
 
-// Selection: one id per view, kept valid as lists change.
 const selectedEntryId = ref('')
 const selectedDirectId = ref('')
 watch(discoverList, list => {
@@ -633,15 +1210,6 @@ const selectedEntry = computed<AdapterMarketEntry | null>(() => discoverView.val
   ? directList.value.find(item => item.repo.id === selectedDirectId.value)?.entry ?? null
   : discoverList.value.find(entry => entry.id === selectedEntryId.value) ?? null)
 
-const activeDiscoverCount = computed(() => discoverView.value === 'direct' ? directList.value.length : discoverList.value.length)
-
-const tabs = computed(() => [
-  { key: 'installed' as const, label: '已安装', count: installed.packages.value.length },
-  { key: 'discover' as const, label: '发现', count: market.entries.value.length }
-])
-
-const detailHasContent = computed(() => tab.value === 'installed' ? Boolean(installed.selected.value || selectedPackage.value) : Boolean(selectedEntry.value))
-
 async function updateAllAdapters() {
   const updates = installed.packages.value.map(pkg => updateFor(pkg)).filter((entry): entry is AdapterMarketEntry => Boolean(entry))
   await market.updateAll(updates)
@@ -653,7 +1221,6 @@ async function confirmMarketInstall() {
   await installed.loadAdapters()
 }
 
-// Results of actions show as snackbars, then clear so the same text can appear again later.
 function toast(text: string, type: 'success' | 'error' | 'warning', clear: () => void) {
   if (!text) return
   ElMessage({ message: text, type, duration: type === 'error' ? 6000 : 3000, showClose: type === 'error', grouping: true })
@@ -664,74 +1231,5 @@ watch(() => installed.message.value, text => toast(text, installed.messageType.v
 watch(() => market.message.value, text => toast(text, market.messageType.value, () => { market.message.value = '' }))
 </script>
 
-<style scoped src="../plugins/PluginsHub.css"></style>
+<style scoped src="./AdaptersHub.css"></style>
 <style scoped src="../plugin/components/PluginUploadDialog.css"></style>
-<style scoped>
-.platform-summary,
-.package-version {
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-body-small);
-}
-
-.instance-intro {
-  margin: 0 0 var(--md-space-4);
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-body-medium);
-}
-
-.instance-form :deep(.el-form-item__content) {
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--md-space-1);
-}
-
-/* Quieter than the field labels: smaller and in the outline tone, starting where the input's text does */
-.field-hint {
-  margin: 0;
-  padding-inline: var(--md-space-4);
-  color: var(--app-text-muted);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.field-error {
-  margin: 0;
-  padding-inline: var(--md-space-4);
-  color: var(--md-sys-color-error);
-  font: var(--md-sys-typescale-body-small);
-}
-
-</style>
-<style scoped>
-.row-icon.restart { color: var(--md-sys-color-warning); }
-</style>
-
-<style scoped>
-/* `.rows li` centres its child; a package stacks its own row over its instances */
-.rows li.package-item {
-  flex-direction: column;
-  align-items: stretch;
-}
-.chevron {
-  font-size: 20px;
-  color: var(--md-sys-color-on-surface-variant);
-  transform: rotate(-90deg);
-  /* Turns with the instances unfolding under it, on their curve and length */
-  transition: transform 220ms var(--app-ease-out);
-}
-.chevron.open { transform: none; }
-/* Instances sit under the package, text aligned with the package name */
-.instance-rows {
-  margin-top: var(--md-space-1);
-  padding-left: calc(40px + var(--md-space-3));
-}
-.instance-rows .row { min-height: 60px; }
-.row.add-instance {
-  min-height: 44px;
-  gap: var(--md-space-2);
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-label-large);
-}
-.row.add-instance .md-icon { font-size: 18px; }
-.row.add-instance:disabled { cursor: default; opacity: .5; }
-</style>
