@@ -1,11 +1,12 @@
 <template>
   <Transition
     :name="name"
-    @before-leave="startSwap"
-    @after-enter="endSwap"
-    @enter-cancelled="endSwap"
+    mode="out-in"
+    @before-enter="resetScroll"
   >
-    <component :is="component" :key="transitionKey" class="page-route-view" />
+    <keep-alive :max="8">
+      <component :is="component" :key="transitionKey" class="page-route-view" />
+    </keep-alive>
   </Transition>
 </template>
 
@@ -13,10 +14,9 @@
 import type { Component } from 'vue'
 
 /**
- * page-down / page-up scroll the content the way the sidebar indicator moves: picking an item
- * further down pushes the old page up and out while the new one rises in under it, together,
- * like one strip being scrolled. page-fade crossfades changes the sidebar does not show
- * (a link inside a page, the first page after login).
+ * Clean M3 fade-through page transition (out-in) so pages with different height models
+ * (scrolling Overview vs viewport-locked Hubs) never overlap or jump during swaps.
+ * keep-alive caches visited routes so switching tabs preserves state instantaneously.
  */
 export type PageTransitionName = 'page-fade' | 'page-down' | 'page-up'
 
@@ -28,16 +28,9 @@ withDefaults(defineProps<{
   name: 'page-fade'
 })
 
-// While two pages share the frame, it clips vertically, so the pages slide under its edges
-// instead of pushing a scrollbar into view. At rest it clips nothing (shadows, popovers).
-let swaps = 0
-function startSwap(el: Element) {
-  swaps++
-  el.parentElement?.classList.add('page-swapping')
-}
-function endSwap(el: Element) {
-  swaps = Math.max(0, swaps - 1)
-  if (!swaps) el.parentElement?.classList.remove('page-swapping')
+function resetScroll(el: Element) {
+  const scroller = el.closest('.md3-content-area')
+  if (scroller) scroller.scrollTop = 0
 }
 </script>
 
@@ -49,34 +42,25 @@ function endSwap(el: Element) {
   opacity: 1;
 }
 
-:global(.page-swapping) {
-  overflow-y: clip;
-}
-
 /*
- * Both pages are on screen at once. The leaving one is lifted out of the flow at the spot it
- * occupied, so the arriving one takes its place underneath without a jump.
- * 240ms on the same ease-out as the sidebar indicator, so the two land together. The old page
- * fades faster than it moves, so the overlap never reads as two pages stacked.
+ * Fast, calm out-in crossfade: leaving page fades cleanly before the arriving page settles in.
+ * Eliminates layout shift, scrollbar flicker, and overlapping absolute-positioned frames.
  */
 :global(.page-fade-leave-active),
 :global(.page-down-leave-active),
 :global(.page-up-leave-active) {
-  position: absolute;
-  top: 0;
-  left: 0;
   pointer-events: none;
-  transition:
-    opacity 140ms var(--app-ease-out),
-    transform 240ms var(--app-ease-out);
+  will-change: opacity;
+  transition: opacity 120ms var(--app-ease-out);
 }
 
 :global(.page-fade-enter-active),
 :global(.page-down-enter-active),
 :global(.page-up-enter-active) {
+  will-change: opacity, transform;
   transition:
-    opacity 200ms var(--app-ease-out),
-    transform 240ms var(--app-ease-out);
+    opacity 180ms var(--app-ease-out),
+    transform 180ms var(--app-ease-out);
 }
 
 :global(.page-fade-leave-to),
@@ -88,15 +72,20 @@ function endSwap(el: Element) {
   opacity: 0;
 }
 
-:global(.page-down-leave-to) { transform: translateY(-40px); }
-:global(.page-down-enter-from) { transform: translateY(40px); }
-:global(.page-up-leave-to) { transform: translateY(40px); }
-:global(.page-up-enter-from) { transform: translateY(-40px); }
+:global(.page-down-enter-from) { transform: translateY(6px); }
+:global(.page-up-enter-from) { transform: translateY(-6px); }
 
 @media (prefers-reduced-motion: reduce) {
-  :global(.page-down-leave-to),
+  :global(.page-fade-leave-active),
+  :global(.page-down-leave-active),
+  :global(.page-up-leave-active),
+  :global(.page-fade-enter-active),
+  :global(.page-down-enter-active),
+  :global(.page-up-enter-active) {
+    transition-duration: 0.01ms;
+  }
+
   :global(.page-down-enter-from),
-  :global(.page-up-leave-to),
   :global(.page-up-enter-from) {
     transform: none;
   }

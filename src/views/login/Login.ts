@@ -1,8 +1,9 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessageBox } from 'element-plus'
-import { BACKEND_SWITCHING_ENABLED, describeBaseUrl, listBackends, normalizeBaseUrl, removeBackend, saveBackend, type BackendProfile } from '../../auth/backends'
-import { DEMO_ENABLED, getDashboardSession, hasDashboardSession, saveDashboardSession } from '../../auth/session'
+import { backendSwitchingEnabled, describeBaseUrl, listBackends, normalizeBaseUrl, removeBackend, saveBackend, type BackendProfile } from '../../auth/backends'
+import { getDashboardSession, hasDashboardSession, saveDashboardSession } from '../../auth/session'
+import { demoHashAllowed } from '../../features/dashboardPrefs'
 import { markDashboardEntrance, reloadIntoDashboard, signInToBackend } from '../../auth/signIn'
 
 const DEMO_HASH = '#demo'
@@ -22,8 +23,8 @@ export function useLoginPage() {
       ?? backends.value[0]?.id
       ?? ''
   )
-  const switchingEnabled = BACKEND_SWITCHING_ENABLED
-  const adding = ref(switchingEnabled && (route.query.add !== undefined || backends.value.length === 0))
+  const switchingEnabled = backendSwitchingEnabled
+  const adding = ref(switchingEnabled.value && (route.query.add !== undefined || backends.value.length === 0))
   const draft = reactive({ name: '', baseUrl: '' })
   const form = reactive({ token: '', remember: false })
   const showToken = ref(false)
@@ -159,11 +160,12 @@ export function useLoginPage() {
   }
 
   function syncDemoEntry() {
-    // A demo build (the public site) always offers it; in dev it hides behind #demo.
-    // Regular release builds have no demo mode at all.
+    // Respect the local "allow #demo" switch in 配置中心 -> 面板设置.
     const asked = window.location.hash.toLowerCase() === DEMO_HASH || session?.mode === 'demo'
-    demoEntryVisible.value = DEMO_ENABLED && (!import.meta.env.DEV || asked)
+    demoEntryVisible.value = demoHashAllowed.value && (!import.meta.env.DEV || asked)
   }
+
+  watch(demoHashAllowed, syncDemoEntry)
 
   onMounted(() => {
     syncDemoEntry()

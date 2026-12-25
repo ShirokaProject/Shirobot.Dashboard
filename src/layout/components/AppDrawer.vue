@@ -33,27 +33,31 @@
       </div>
     </div>
 
-    <nav class="drawer-tree">
+    <nav ref="treeRef" class="drawer-tree">
       <span
         class="drawer-indicator"
         :class="{ hidden: activeIndex < 0 }"
-        :style="{ transform: `translateY(${indicatorIndex * NAV_ITEM_PITCH}px)` }"
+        :style="{ transform: `translateY(${indicatorTop}px)` }"
         aria-hidden="true"
       ></span>
-      <button
-        v-for="item in navigationItems"
-        :key="item.path"
-        type="button"
-        class="drawer-item"
-        :class="{ active: isActiveRoute(item.path) }"
-        @pointerenter="preloadNavTarget(item.path)"
-        @focus="preloadNavTarget(item.path)"
-        @click="router.push(item.path)"
-      >
-        <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
-        <span class="drawer-label">{{ item.label }}</span>
-        <NavigationUpdateBadge :count="item.count" :text="item.badgeText" :floating="isDrawerCollapsed" />
-      </button>
+      <div v-for="group in navigationGroups" :key="group.key" class="drawer-group">
+        <span class="drawer-group-label">{{ group.label }}</span>
+        <button
+          v-for="item in group.items"
+          :key="item.path"
+          :data-nav-path="item.path"
+          type="button"
+          class="drawer-item"
+          :class="{ active: isActiveRoute(item.path) }"
+          @pointerenter="preloadNavTarget(item.path)"
+          @focus="preloadNavTarget(item.path)"
+          @click="router.push(item.path)"
+        >
+          <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
+          <span class="drawer-label">{{ item.label }}</span>
+          <NavigationUpdateBadge :count="item.count" :text="item.badgeText" :floating="isDrawerCollapsed" />
+        </button>
+      </div>
     </nav>
 
     <div class="drawer-footer">
@@ -89,11 +93,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import avatarUrl from '../../assets/images/avatar.png'
 import { preloadRouteComponent } from '../../router/pageLoaders'
-import { navigationItems } from '../navigation'
+import { navigationGroups, navigationItems } from '../navigation'
 import NavigationUpdateBadge from './NavigationUpdateBadge.vue'
 import { DASHBOARD_VERSION } from '../../version'
 import ThemeModeSwitch from './ThemeModeSwitch.vue'
@@ -103,21 +107,33 @@ const router = useRouter()
 
 const isAvatarSpinning = ref(false)
 const isDrawerCollapsed = ref(false)
+const treeRef = ref<HTMLElement | null>(null)
+const indicatorTop = ref(0)
 
 function isActiveRoute(path: string) {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
 
-// Item height plus the gap between items; keep in sync with .drawer-item and .drawer-tree.
-const NAV_ITEM_PITCH = 48
-
 const activeIndex = computed(() => navigationItems.value.findIndex(item => isActiveRoute(item.path)))
-// On a page outside the navigation the indicator fades where it last stood, so coming back
-// to a nav page it fades in there instead of flying in from the top.
-const indicatorIndex = ref(Math.max(activeIndex.value, 0))
-watch(activeIndex, index => {
-  if (index >= 0) indicatorIndex.value = index
+
+function updateIndicatorPosition() {
+  const tree = treeRef.value
+  if (!tree) return
+  const active = tree.querySelector<HTMLElement>('.drawer-item.active')
+  if (!active) return
+  const treeRect = tree.getBoundingClientRect()
+  const activeRect = active.getBoundingClientRect()
+  indicatorTop.value = Math.round(activeRect.top - treeRect.top + tree.scrollTop - 4)
+}
+
+onMounted(() => {
+  void nextTick(updateIndicatorPosition)
+})
+
+watch([activeIndex, isDrawerCollapsed], () => {
+  void nextTick(updateIndicatorPosition)
+  window.setTimeout(updateIndicatorPosition, 260)
 })
 
 function preloadNavTarget(path: string) {
@@ -329,7 +345,7 @@ function triggerAvatarSpin() {
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--md-space-1);
+  gap: var(--md-space-3);
   align-self: stretch;
   overflow-y: auto;
   margin-left: 0;
@@ -337,6 +353,47 @@ function triggerAvatarSpin() {
   transition:
     margin-left var(--drawer-motion-duration) var(--drawer-motion-easing),
     width var(--drawer-motion-duration) var(--drawer-motion-easing);
+}
+
+.drawer-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.drawer-group-label {
+  padding: 0 var(--md-space-4) var(--md-space-1);
+  color: var(--app-text-muted);
+  font: var(--md-sys-typescale-label-small);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  overflow: hidden;
+  transition:
+    opacity 120ms ease,
+    height var(--drawer-motion-duration) var(--drawer-motion-easing),
+    padding var(--drawer-motion-duration) var(--drawer-motion-easing);
+}
+
+.md3-drawer.collapsed .drawer-group-label {
+  height: 0;
+  padding: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.md3-drawer.collapsed .drawer-group {
+  align-items: flex-start;
+  position: relative;
+}
+
+.md3-drawer.collapsed .drawer-group + .drawer-group::before {
+  content: '';
+  width: 24px;
+  height: 1px;
+  margin: 0 0 var(--md-space-2) 24px;
+  background: var(--md-sys-color-outline-variant);
 }
 
 .md3-drawer.collapsed .drawer-tree {
