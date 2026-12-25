@@ -433,4 +433,31 @@ function modeLabel(mode: string) {
 .form-empty > span {
   font: var(--md-sys-typescale-body-small);
 }
+
+@media (max-width: 680px) {
+  .group-card {
+    padding: 0 var(--md-space-3);
+  }
+
+  .route-row {
+    gap: var(--md-space-2);
+  }
+
+  .priority-controls {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+
+  .priority-controls .number-input {
+    flex: 1 1 140px;
+    width: auto;
+  }
+}
+
+@media (max-width: 480px) {
+  .effective {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--md-space-2);
+  }
+}
 </style>

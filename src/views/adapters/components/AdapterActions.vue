@@ -1,8 +1,9 @@
 <template>
-  <section v-if="loaded && (actions.length || error)" aria-label="适配器操作">
-    <p v-if="error" role="alert">{{ error }}</p>
-    <div class="button-group">
-      <button v-for="action in actions" :key="action.id" class="md-button tonal" type="button"
+  <section v-if="loaded && (actions.length || error)" class="adapter-actions" :class="{ 'is-compact': compact }" aria-label="适配器操作">
+    <p v-if="compact && actions.length" class="adapter-actions-label">快捷操作</p>
+    <p v-if="error" class="adapter-actions-error" role="alert">{{ error }}</p>
+    <div :class="compact ? 'adapter-actions-stack' : 'button-group'">
+      <button v-for="action in actions" :key="action.id" class="md-button tonal" :class="{ compact }" type="button"
         :disabled="busy || Boolean(running)" :title="action.description || undefined" @click="execute(action)">
         {{ running === action.id ? '执行中…' : action.label }}
       </button>
@@ -16,7 +17,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { apiRequest, getApiErrorMessage } from '../../../api'
 import type { PluginActionDefinition, PluginActionsResponse, PluginActionResponse } from '../../../api'
 
-const props = defineProps<{ id: string, loaded: boolean, busy: boolean }>()
+const props = defineProps<{ id: string, loaded: boolean, busy: boolean, compact?: boolean }>()
 const actions = ref<PluginActionDefinition[]>([])
 const running = ref('')
 const error = ref('')
@@ -51,3 +52,49 @@ async function execute(action: PluginActionDefinition) {
   } finally { running.value = '' }
 }
 </script>
+
+<style scoped>
+.adapter-actions-label {
+  margin: 0 0 var(--md-space-2);
+  padding: 0 var(--md-space-2);
+  color: var(--app-text-muted);
+  font: var(--md-sys-typescale-label-small);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.adapter-actions-error {
+  margin: 0 0 var(--md-space-2);
+  color: var(--md-sys-color-error);
+  font: var(--md-sys-typescale-body-small);
+}
+
+.adapter-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.adapter-actions-stack .md-button {
+  width: 100%;
+  justify-content: center;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
+@media (max-width: 820px) {
+  .adapter-actions.is-compact .adapter-actions-label {
+    display: none;
+  }
+
+  .adapter-actions.is-compact .adapter-actions-stack {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .adapter-actions.is-compact .adapter-actions-stack .md-button {
+    width: auto;
+    flex: 1 1 0;
+  }
+}
+</style>

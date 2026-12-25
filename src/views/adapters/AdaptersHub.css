@@ -1,0 +1,275 @@
+@import '../../styles/hub.css';
+
+/*
+ * AdaptersHub extensions: two-tier Adapter Package (程序集) -> Instance (实例) visual hierarchy
+ * using concentric M3 surfaces (16dp inset package container -> 12dp elevated instance rows).
+ */
+
+.package-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-space-3);
+}
+
+.adapter-pkg-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--app-inset);
+  overflow: visible;
+  transition:
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    box-shadow var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+}
+
+.adapter-pkg-card:has(.md-split-btn.open) {
+  z-index: 25;
+}
+
+.adapter-pkg-card.selected {
+  border-color: var(--md-sys-color-outline);
+}
+
+.adapter-pkg-head {
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-2);
+  padding: var(--md-space-2) var(--md-space-4) var(--md-space-2) var(--md-space-2);
+}
+
+.pkg-chevron-btn {
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 20px;
+  cursor: pointer;
+  transition:
+    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .pkg-chevron-btn:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
+.pkg-chevron-icon {
+  transform: rotate(-90deg);
+  transition: transform 220ms var(--app-ease-out);
+}
+
+.pkg-chevron-icon.open {
+  transform: none;
+}
+
+.adapter-pkg-main {
+  min-width: 0;
+  flex: 1;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1.35fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: var(--md-space-3) var(--md-space-4);
+  padding: var(--md-space-2);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  text-align: left;
+  transition: background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .adapter-pkg-main:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  }
+}
+
+.adapter-pkg-actions {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-space-2);
+}
+
+.pkg-add-btn {
+  height: 30px;
+  padding: 0 var(--md-space-3);
+  font-size: 12px;
+}
+
+.pkg-add-btn .md-icon {
+  font-size: 16px;
+}
+
+/* Nested instances container: clearly elevated cards tucked inside the package container */
+.adapter-instances-wrap {
+  padding: 0 var(--md-space-3) var(--md-space-3) calc(32px + var(--md-space-4));
+}
+
+.instance-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.instance-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-3);
+  padding-right: var(--md-space-3);
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-extra-small);
+  background: var(--app-card);
+  overflow: visible;
+  transition:
+    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    border-radius var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized);
+}
+
+.instance-item:has(.md-split-btn.open) {
+  z-index: 30;
+}
+
+.instance-item:first-child {
+  border-top-left-radius: var(--md-sys-shape-corner-medium);
+  border-top-right-radius: var(--md-sys-shape-corner-medium);
+}
+
+.instance-item:last-child {
+  border-bottom-left-radius: var(--md-sys-shape-corner-medium);
+  border-bottom-right-radius: var(--md-sys-shape-corner-medium);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .instance-item:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), var(--app-card));
+  }
+}
+
+.instance-item.selected {
+  border-color: transparent;
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-secondary-container);
+}
+
+.instance-main {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-3);
+  padding: var(--md-space-2) var(--md-space-2) var(--md-space-2) var(--md-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.instance-item.selected .instance-main {
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.instance-icon {
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-high);
+  color: var(--app-text-muted);
+  font-size: 16px;
+}
+
+.instance-icon.success {
+  background: var(--md-sys-color-success-container);
+  color: var(--md-sys-color-on-success-container);
+}
+
+.instance-icon.warning {
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+
+.instance-icon.error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.instance-empty {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md-space-3);
+  padding: var(--md-space-3) var(--md-space-4);
+  border: 1px dashed var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--app-card);
+  color: var(--app-text-muted);
+  font: var(--md-sys-typescale-body-small);
+}
+
+/* Attention row simplified grid inside AdaptersHub */
+.attention-row-main {
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+}
+
+/* Instance creation dialog helpers */
+.instance-intro {
+  margin: 0 0 var(--md-space-4);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-body-medium);
+}
+
+.instance-form :deep(.el-form-item__content) {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--md-space-1);
+}
+
+.field-hint {
+  margin: 0;
+  padding-inline: var(--md-space-4);
+  color: var(--app-text-muted);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.field-error {
+  margin: 0;
+  padding-inline: var(--md-space-4);
+  color: var(--md-sys-color-error);
+  font: var(--md-sys-typescale-body-small);
+}
+
+@container (max-width: 760px) {
+  .adapter-pkg-main {
+    grid-template-columns: 36px minmax(0, 1fr);
+  }
+
+  .adapter-instances-wrap {
+    padding-left: var(--md-space-3);
+  }
+
+  .pkg-add-label {
+    display: none;
+  }
+}

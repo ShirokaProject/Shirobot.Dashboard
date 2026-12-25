@@ -2,7 +2,7 @@
 .detail {
   display: flex;
   flex-direction: column;
-  gap: var(--md-space-5);
+  gap: var(--md-space-4);
 }
 
 .mono {
@@ -118,17 +118,18 @@
   flex-direction: column;
   margin: 0;
   padding: var(--md-space-1) var(--md-space-4);
+  border: 1px solid color-mix(in srgb, var(--md-sys-color-outline-variant) var(--md-sys-state-disabled-content-opacity), transparent);
   border-radius: var(--md-sys-shape-corner-medium);
-  background: var(--app-inset);
+  background: transparent;
 }
 
 .facts > div {
   min-width: 0;
   display: grid;
-  grid-template-columns: 80px minmax(0, 1fr);
+  grid-template-columns: 74px minmax(0, 1fr);
   align-items: center;
   gap: var(--md-space-3);
-  padding: var(--md-space-2) 0;
+  padding: 7px 0;
 }
 
 .facts > div + div {
