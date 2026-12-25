@@ -18,9 +18,8 @@ const paletteOf = (color, chromaScale = 1) => {
 // Built from reference paper colors: at chroma ~2 HCT hue drifts, and hand-picked hues
 // came out peach/pink. The paper's own hue keeps every tone a clean warm grey.
 const paperNeutral = paletteOf('#f7f6f3')
-// The paper's hue sits near green; at dark tones that shows as an olive cast, so dark mode
-// takes its greys from a warm hue instead and stays in the same family as the light paper.
-const paperNeutralDark = TonalPalette.fromHueAndChroma(75, 3)
+// Neutral dark ink charcoal: keep chroma minimal so dark mode reads as crisp ink rather than muddy brown.
+const paperNeutralDark = TonalPalette.fromHueAndChroma(75, 0.8)
 const paperAccent = paletteOf('#2f5d8c')
 
 const paper = {
@@ -44,7 +43,7 @@ const paper = {
   // Paper on a slightly darker desk: tone separation, no outline or shadow.
   layer: {
     light: { bg: 94.5, card: 99.5, shadow: 'none', shadowHover: 'var(--md-sys-elevation-level1)' },
-    dark: { bg: 6, card: 12, shadow: 'none', shadowHover: 'var(--md-sys-elevation-level1)' }
+    dark: { bg: 8, card: 13, shadow: 'none', shadowHover: 'var(--md-sys-elevation-level1)' }
   },
   accent: 'var(--md-sys-color-tertiary)',
   // Meters and charts are read, not pressed: they stay in ink so the blue keeps meaning

@@ -5,6 +5,8 @@
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <link rel="preconnect" href="https://cdn.qwq.lu" crossorigin />
+    <link rel="preload" href="https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Regular.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Medium.woff2" as="font" type="font/woff2" crossorigin />
     <title>Shirobot Dashboard</title>
     <script>
       // Apply the saved theme and light/dark mode before first paint so nothing flashes.
@@ -14,6 +16,8 @@
         if (color === 'chrome') document.documentElement.dataset.color = color
         var mode = localStorage.getItem('shirobot-mode')
         if (mode === 'light' || mode === 'dark') document.documentElement.dataset.mode = mode
+        var font = localStorage.getItem('shirobot-font')
+        if (font === 'system' || font === 'maple') document.documentElement.dataset.font = font
       } catch (error) {}
       // iOS Safari zooms the page when focusing a field under 16px. maximum-scale stops that zoom while
       // iOS still allows pinch zoom; other platforms keep the plain viewport so pinch zoom is untouched.

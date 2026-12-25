@@ -95,7 +95,7 @@
   height: 116px;
   overflow: hidden;
   border: 1px solid var(--md-sys-color-outline-variant);
-  border-radius: 24px;
+  border-radius: var(--md-sys-shape-dialog);
   background: var(--md-sys-color-surface-container-lowest);
   animation: explorer-float 3s var(--md-sys-motion-easing-standard) infinite;
 }
@@ -182,7 +182,7 @@
   height: 58px;
   display: grid;
   place-items: center;
-  border-radius: 16px;
+  border-radius: var(--md-sys-shape-card);
   background: var(--md-sys-color-primary-container);
   color: var(--md-sys-color-on-primary-container);
   animation: dll-select 2.4s var(--md-sys-motion-easing-emphasized) infinite;

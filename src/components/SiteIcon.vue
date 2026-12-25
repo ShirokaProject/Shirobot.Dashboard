@@ -26,6 +26,6 @@ watch(() => props.domain, () => { failed.value = false })
   width: 1em;
   height: 1em;
   flex: 0 0 auto;
-  border-radius: 3px;
+  border-radius: var(--md-sys-shape-corner-extra-small);
 }
 </style>

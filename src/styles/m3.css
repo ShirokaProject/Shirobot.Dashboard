@@ -1,13 +1,7 @@
 /*
  * Shared M3 primitives used across pages (unscoped): text helpers, status dots,
- * buttons and the connected button group. Color from roles and state-layer tokens only.
+ * buttons and the connected button group. Color and shape roles live in src/theme/.
  */
-:root {
-  /* M3 shape scale for connected groups: extra-large outside, medium between cards and seams */
-  --corner-outer: var(--md-sys-shape-corner-extra-large);
-  --corner-inner: var(--md-sys-shape-corner-medium);
-  --corner-seam: var(--md-sys-shape-corner-medium);
-}
 
 .mono {
   font-family: var(--font-mono);
@@ -42,6 +36,7 @@
   height: 36px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: var(--md-space-2);
   padding: 0 var(--md-space-4);
   border: 0;
@@ -54,20 +49,31 @@
   white-space: nowrap;
   transition:
     background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    border-radius var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-emphasized),
+    box-shadow var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
     transform var(--app-motion-press) var(--app-ease-out);
 }
 
-/* Every button gives a little under the pointer, so a press is felt before its result shows */
+/* Arc UI press depth + M3 Expressive shape morph (full pill -> 8dp small corner on press) */
 .md-button:active:not(:disabled) {
   transform: scale(0.97);
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+.md-button.icon-only:active:not(:disabled) {
+  transform: scale(0.95);
 }
 
 .md-button .el-icon {
   font-size: 18px;
 }
 
-.md-button:hover {
-  background: color-mix(in srgb, var(--app-action-text) var(--md-sys-state-hover-opacity), transparent);
+@media (hover: hover) and (pointer: fine) {
+  .md-button:hover {
+    background: color-mix(in srgb, var(--app-action-text) var(--md-sys-state-hover-opacity), transparent);
+  }
 }
 
 .md-button:active {
@@ -86,43 +92,92 @@
 
 .md-button.compact {
   height: 32px;
+  padding: 0 var(--md-space-3);
+  font: var(--md-sys-typescale-label-medium);
 }
 
 .md-button.outlined {
-  padding: 0 var(--md-space-5) 0 var(--md-space-4);
+  padding: 0 var(--md-space-4);
   border: 1px solid var(--md-sys-color-outline-variant);
   background: var(--app-card);
+  color: var(--md-sys-color-on-surface);
+  box-shadow: var(--md-sys-elevation-soft);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .md-button.outlined:hover:not(:disabled) {
+    border-color: var(--md-sys-color-outline);
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), var(--app-card));
+    box-shadow: var(--md-sys-elevation-soft-hover);
+  }
+}
+
+.md-button.outlined:active:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-pressed-opacity), var(--app-card));
+  box-shadow: none;
+}
+
+.md-button.accent {
+  background: var(--md-sys-color-tertiary-container);
+  color: var(--md-sys-color-on-tertiary-container);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .md-button.accent:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) var(--md-sys-state-hover-opacity), var(--md-sys-color-tertiary-container));
+  }
+}
+
+.md-button.accent:active:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-tertiary-container) var(--md-sys-state-pressed-opacity), var(--md-sys-color-tertiary-container));
 }
 
 .md-button.danger {
   color: var(--md-sys-color-error);
 }
 
-.md-button.danger:hover {
-  background: color-mix(in srgb, var(--md-sys-color-error) var(--md-sys-state-hover-opacity), var(--app-card));
+@media (hover: hover) and (pointer: fine) {
+  .md-button.danger:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--md-sys-color-error) var(--md-sys-state-hover-opacity), var(--app-card));
+  }
 }
 
-.md-button.danger:active {
+.md-button.danger:active:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-error) var(--md-sys-state-pressed-opacity), var(--app-card));
+}
+
+.md-button.outlined.danger {
+  color: var(--md-sys-color-on-surface);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .md-button.outlined.danger:hover:not(:disabled) {
+    border-color: var(--md-sys-color-error);
+    background: color-mix(in srgb, var(--md-sys-color-error) var(--md-sys-state-hover-opacity), var(--app-card));
+    color: var(--md-sys-color-error);
+  }
 }
 
 .md-button.outlined:disabled {
   border-color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  box-shadow: none;
 }
 
 /*
- * Connected button group (M3 Expressive split/connected buttons): 2px seams,
- * pill ends on the outside, small corners where segments meet.
+ * Connected button group (M3 Expressive connected button group): 2dp seams,
+ * full pill ends on the outside, small (8dp) corners where segments meet.
  */
 .button-group {
   display: inline-flex;
-  gap: 3px;
+  gap: 2px;
 }
 
 .button-group > * {
   border-radius: var(--corner-seam);
   transition:
     background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    border-color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
     border-radius var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-emphasized),
     transform var(--app-motion-press) var(--app-ease-out);
 }
@@ -140,6 +195,10 @@
 .button-group > :last-child {
   border-top-right-radius: var(--md-sys-shape-corner-full);
   border-bottom-right-radius: var(--md-sys-shape-corner-full);
+}
+
+.button-group > .md-button:active:not(:disabled) {
+  border-radius: var(--md-sys-shape-corner-small);
 }
 
 /*
@@ -206,6 +265,38 @@
   }
 }
 
+/*
+ * Quiet gliding segmented tray (Arc UI / M3 Expressive): recessed pill track with a
+ * single raised gliding thumb (surface-bright + soft lift), consistent with ThemeModeSwitch.
+ */
+.segmented-tray.has-indicator.is-toggle {
+  padding: 3px;
+  gap: 2px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-high);
+}
+
+.segmented-tray.has-indicator.is-toggle > .sel-indicator {
+  background: var(--md-sys-color-surface-bright);
+  box-shadow: var(--md-sys-elevation-soft);
+}
+
+.segmented-tray.has-indicator.is-toggle > :not(.sel-indicator) {
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.segmented-tray.has-indicator.is-toggle > .selected {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 600;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .segmented-tray.has-indicator.is-toggle > :not(.sel-indicator, .selected):hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+    color: var(--md-sys-color-on-surface);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .sel-indicator,
   .has-indicator.is-toggle > .sel-indicator {
@@ -249,19 +340,23 @@
   padding: 0 var(--md-space-5);
   background: var(--md-sys-color-primary);
   color: var(--md-sys-color-on-primary);
+  box-shadow: var(--md-sys-elevation-soft);
 }
 
-.md-button.filled:hover {
+.md-button.filled:hover:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-primary) var(--md-sys-state-hover-opacity), var(--md-sys-color-primary));
+  box-shadow: var(--md-sys-elevation-soft-hover);
 }
 
-.md-button.filled:active {
+.md-button.filled:active:not(:disabled) {
   background: color-mix(in srgb, var(--md-sys-color-on-primary) var(--md-sys-state-pressed-opacity), var(--md-sys-color-primary));
+  box-shadow: none;
 }
 
 .md-button.filled:disabled {
   color: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-content-opacity), transparent);
   background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-disabled-container-opacity), transparent);
+  box-shadow: none;
 }
 
 .md-button.compact.tonal,

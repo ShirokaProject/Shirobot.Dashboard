@@ -1,0 +1,25 @@
+/*
+ * Material Design 3 Shape System (material.io/styles/shape)
+ * Single source of truth for corner radii and connected-group geometry.
+ */
+:root {
+  /* M3 base corner scale */
+  --md-sys-shape-corner-none: 0px;
+  --md-sys-shape-corner-extra-small: 4px;
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-shape-corner-large-increased: 20px;
+  --md-sys-shape-corner-extra-large: 28px;
+  --md-sys-shape-corner-full: 9999px;
+
+  /* Connected-group semantic aliases (compact spacing, preserved M3 corners) */
+  --corner-outer: var(--md-sys-shape-corner-large);
+  --corner-inner: var(--md-sys-shape-corner-medium);
+  --corner-seam: var(--md-sys-shape-corner-small);
+
+  /* Component shape roles */
+  --md-sys-shape-card: var(--md-sys-shape-corner-medium);
+  --md-sys-shape-dialog: var(--md-sys-shape-corner-extra-large);
+  --md-sys-shape-control: var(--md-sys-shape-corner-full);
+}

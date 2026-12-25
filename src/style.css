@@ -1,40 +1,11 @@
 @import './theme/tokens.css';
+@import './theme/shape.css';
+@import './theme/typography.css';
+@import './theme/motion.css';
 @import './styles/m3.css';
 
 @tailwind components;
 @tailwind utilities;
-
-@font-face {
-  font-family: 'SourceHanSansSC';
-  src: url('https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Light.woff2') format('woff2');
-  font-weight: 300;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SourceHanSansSC';
-  src: url('https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Regular.woff2') format('woff2');
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SourceHanSansSC';
-  src: url('https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Medium.woff2') format('woff2');
-  font-weight: 500;
-  font-style: normal;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: 'SourceHanSansSC';
-  src: url('https://cdn.qwq.lu/fonts/source-han-sans-sc/SourceHanSansSC-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
 
 :root {
   /* Color roles live in theme/tokens.css (generated). Consume roles, never raw colors. */
@@ -50,59 +21,11 @@
   --md-space-10: 40px;
   --md-space-12: 48px;
 
-  /* Shape tokens */
-  --md-sys-shape-corner-extra-small: 4px;
-  --md-sys-shape-corner-small: 8px;
-  --md-sys-shape-corner-medium: 12px;
-  --md-sys-shape-corner-large: 16px;
-  --md-sys-shape-corner-large-increased: 20px;
-  --md-sys-shape-corner-extra-large: 20px;
-  --md-sys-shape-corner-full: 9999px;
+  /* Shape tokens live in src/theme/shape.css */
 
-  /* Typography: one family everywhere; system mono only for code-like values */
-  --app-font-brand: 'SourceHanSansSC', 'Segoe UI', system-ui, sans-serif;
-  --app-font-plain: var(--app-font-brand);
-  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, 'SFMono-Regular', monospace;
-  --md-ref-typeface-brand: var(--app-font-brand);
-  --md-ref-typeface-plain: var(--app-font-plain);
-  --md-sys-typescale-display-small: 400 30px / 38px var(--md-ref-typeface-brand);
-  --md-sys-typescale-headline-large: 400 32px / 40px var(--md-ref-typeface-brand);
-  --md-sys-typescale-headline-medium: 400 24px / 32px var(--md-ref-typeface-brand);
-  --md-sys-typescale-headline-small: 400 20px / 28px var(--md-ref-typeface-brand);
-  --md-sys-typescale-title-large: 500 18px / 26px var(--md-ref-typeface-brand);
-  --md-sys-typescale-title-medium: 500 16px / 24px var(--md-ref-typeface-plain);
-  --md-sys-typescale-title-small: 500 14px / 20px var(--md-ref-typeface-plain);
-  --md-sys-typescale-body-large: 400 16px / 24px var(--md-ref-typeface-plain);
-  --md-sys-typescale-body-medium: 400 14px / 20px var(--md-ref-typeface-plain);
-  --md-sys-typescale-body-small: 400 12px / 16px var(--md-ref-typeface-plain);
-  --md-sys-typescale-label-large: 500 14px / 20px var(--md-ref-typeface-plain);
-  --md-sys-typescale-label-medium: 500 12px / 16px var(--md-ref-typeface-plain);
-  --md-sys-typescale-label-small: 500 12px / 16px var(--md-ref-typeface-plain);
+  /* Typography & font tokens live in src/theme/typography.css */
 
-  /* Motion tokens (M3 spec) */
-  --md-sys-motion-easing-standard: cubic-bezier(0.2, 0, 0, 1);
-  --md-sys-motion-easing-emphasized: cubic-bezier(0.2, 0, 0, 1);
-  --md-sys-motion-easing-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
-  --md-sys-motion-easing-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
-  --md-sys-motion-easing-standard-decelerate: cubic-bezier(0, 0, 0, 1);
-  --md-sys-motion-easing-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
-  --md-sys-motion-duration-short1: 50ms;
-  --md-sys-motion-duration-short2: 100ms;
-  --md-sys-motion-duration-short3: 150ms;
-  --md-sys-motion-duration-short4: 200ms;
-  --md-sys-motion-duration-medium1: 250ms;
-  --md-sys-motion-duration-medium2: 300ms;
-  --md-sys-motion-duration-medium4: 400ms;
-  --md-sys-motion-duration-long2: 500ms;
-
-  /*
-   * App motion. One strong ease-out for anything that enters or answers a press, one
-   * ease-in-out for a part that travels across the screen, and the two durations those share.
-   */
-  --app-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --app-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
-  --app-motion-press: 140ms;
-  --app-motion-travel: 250ms;
+  /* Motion tokens live in src/theme/motion.css */
 
   /*
    * State layers (M3 spec). These are the only opacities pages may put in color-mix():
@@ -167,6 +90,25 @@
   --app-panel-soft: var(--md-sys-color-surface-container-low);
   --app-hover: var(--md-sys-color-surface-container);
 
+  /* Terminal console palette: default deep Windows Terminal pitch-black (#0c0c0c) */
+  --app-terminal-bg: #0c0c0c;
+  --app-terminal-rail-bg: #141414;
+  --app-terminal-border: #242424;
+  --app-terminal-text: #d4d4d4;
+  --app-terminal-muted: #7f848e;
+  --app-terminal-time: #61afef;
+  --app-terminal-source: #4ec9b0;
+  --app-terminal-info: #57c778;
+  --app-terminal-warn: #e5c07b;
+  --app-terminal-warn-bg: rgba(229, 192, 123, 0.08);
+  --app-terminal-error: #f14c4c;
+  --app-terminal-error-bg: rgba(241, 76, 76, 0.12);
+  --app-terminal-hover: rgba(255, 255, 255, 0.055);
+  --app-terminal-active: rgba(255, 255, 255, 0.13);
+  --app-terminal-mark-bg: rgba(97, 175, 239, 0.30);
+  --app-terminal-mark-text: #ffffff;
+  --app-terminal-scrollbar: rgba(255, 255, 255, 0.22);
+
   /*
    * Element Plus bridge. EP bakes its light/dark variants from its own blue at build
    * time, so every derived variable is re-pointed at M3 roles here.
@@ -195,6 +137,74 @@
   --el-border-color-darker: var(--md-sys-color-outline);
   --el-fill-color: var(--md-sys-color-surface-container);
   --el-fill-color-light: var(--md-sys-color-surface-container-low);
+}
+
+/* Theme-matched light terminal variant (harmonizes with 纸墨 warm paper & Chrome light) */
+[data-terminal-theme='light'] {
+  color-scheme: light;
+  --app-terminal-bg: var(--md-sys-color-surface-container-low);
+  --app-terminal-rail-bg: var(--app-card);
+  --app-terminal-border: var(--app-card-outline);
+  --app-terminal-text: #0f1114;
+  --app-terminal-muted: #2e333a;
+  --app-terminal-time: var(--app-accent);
+  --app-terminal-source: var(--md-sys-color-tertiary);
+  --app-terminal-info: var(--md-sys-color-success);
+  --app-terminal-warn: var(--md-sys-color-warning);
+  --app-terminal-warn-bg: color-mix(in srgb, var(--md-sys-color-warning-container) 45%, transparent);
+  --app-terminal-error: var(--md-sys-color-error);
+  --app-terminal-error-bg: color-mix(in srgb, var(--md-sys-color-error-container) 52%, transparent);
+  --app-terminal-hover: color-mix(in srgb, var(--md-sys-color-on-surface) 6%, transparent);
+  --app-terminal-active: var(--md-sys-color-secondary-container);
+  --app-terminal-mark-bg: var(--md-sys-color-tertiary-container);
+  --app-terminal-mark-text: var(--md-sys-color-on-tertiary-container);
+  --app-terminal-scrollbar: var(--md-sys-color-outline-variant);
+}
+
+/* Theme-matched light terminal inside dark mode falls back to warm paper ink */
+:root[data-mode='dark'] [data-terminal-theme='light'] {
+  color-scheme: light;
+  --app-terminal-bg: #f7f6f3;
+  --app-terminal-rail-bg: #fffefa;
+  --app-terminal-border: #e7e5de;
+  --app-terminal-text: #111210;
+  --app-terminal-muted: #33322e;
+  --app-terminal-time: #336190;
+  --app-terminal-source: #2f5d8c;
+  --app-terminal-info: #3d7a57;
+  --app-terminal-warn: #8f6212;
+  --app-terminal-warn-bg: rgba(255, 231, 203, 0.55);
+  --app-terminal-error: #b3432f;
+  --app-terminal-error-bg: rgba(255, 229, 225, 0.65);
+  --app-terminal-hover: rgba(31, 32, 30, 0.05);
+  --app-terminal-active: #e4e2db;
+  --app-terminal-mark-bg: #e1e9f7;
+  --app-terminal-mark-text: #002747;
+  --app-terminal-scrollbar: #dfddd6;
+}
+
+:root[data-mode='dark'][data-color='chrome'] [data-terminal-theme='light'] {
+  --app-terminal-bg: #f6f6f9;
+  --app-terminal-rail-bg: #ffffff;
+  --app-terminal-border: #e0e6ec;
+  --app-terminal-text: #0f1114;
+  --app-terminal-muted: #2d3238;
+  --app-terminal-time: #0856cf;
+  --app-terminal-source: #0856cf;
+  --app-terminal-info: #188038;
+  --app-terminal-warn: #b06000;
+  --app-terminal-warn-bg: rgba(255, 230, 214, 0.55);
+  --app-terminal-error: #d93025;
+  --app-terminal-error-bg: rgba(255, 229, 226, 0.65);
+  --app-terminal-hover: rgba(30, 32, 34, 0.05);
+  --app-terminal-active: #dde3e9;
+  --app-terminal-mark-bg: #dae2ff;
+  --app-terminal-mark-text: #001847;
+  --app-terminal-scrollbar: #d7dde4;
+}
+
+/* Re-open :root for remaining Element Plus variables */
+:root {
   --el-fill-color-lighter: var(--md-sys-color-surface-container-low);
   --el-fill-color-extra-light: var(--md-sys-color-surface-container-lowest);
   --el-fill-color-dark: var(--md-sys-color-surface-container-high);
@@ -544,10 +554,10 @@ textarea {
   outline-offset: 2px !important;
 }
 
-/* M3 dialog: surface-container-high, extra-large corners */
+/* M3 dialog: surface-container-high, extra-large (28dp) corners */
 .el-message-box,
 .el-dialog {
-  border-radius: var(--md-sys-shape-corner-extra-large) !important;
+  border-radius: var(--md-sys-shape-dialog) !important;
   background: var(--md-sys-color-surface-container-high) !important;
   /* Element Plus re-declares its shadow variables on the dialog itself, so set it here */
   box-shadow: var(--md-sys-elevation-dialog) !important;
