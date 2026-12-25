@@ -55,10 +55,10 @@ test('demo shows all three badges and simulated updates clear them', async () =>
   assert.equal(adapterUpdateCount.value, 1)
   assert.equal(hostUpdateCount.value, 1)
   const count = pluginUpdateCount.value
-  const entry = pluginMarketSnapshot.value.find(entry => entry.id === 'echo')
+  const entry = pluginMarketSnapshot.value.find(entry => entry.id === 'my-parser')
   const prepared = await post('/api/v1/plugins/install/github', { repository: entry.repository })
   await post(`/api/v1/plugins/upload/${prepared.upload_id}/confirm`, { replace: true, enable: true })
-  const adapter = adapterMarketSnapshot.value.find(entry => entry.id === 'shirobot.adapter.onebot')
+  const adapter = adapterMarketSnapshot.value.find(entry => entry.id === 'lagrange')
   const preview = await post('/api/v1/adapters/install/github', { repository: adapter.repository })
   await post(`/api/v1/adapters/upload/${preview.upload_id}/confirm`, { replace: true })
   await post('/api/v1/system/update', {})

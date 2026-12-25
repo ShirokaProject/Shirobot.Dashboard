@@ -23,13 +23,13 @@ const demoOverview: OverviewResponse = {
   uptime_seconds: 130320,
   plugins_count: 12,
   models_count: 3,
-  adapter: 'OneBot v11',
+  adapter: 'Lagrange V2',
   adapter_status: 'connected',
   message_count: 1200,
   message_freq: [
     { start_time: '00:00', end_time: '02:00', count: 24 },
-    { start_time: '02:00', end_time: '04:00', count: 38 },
-    { start_time: '04:00', end_time: '06:00', count: 30 },
+    { start_time: '02:00', end_time: '04:00', count: 0 },
+    { start_time: '04:00', end_time: '06:00', count: 0 },
     { start_time: '06:00', end_time: '08:00', count: 52 },
     { start_time: '08:00', end_time: '10:00', count: 46 },
     { start_time: '10:00', end_time: '12:00', count: 78 },
@@ -41,42 +41,45 @@ const demoOverview: OverviewResponse = {
     { start_time: '22:00', end_time: '24:00', count: 58 }
   ],
   latest_error: {
-    source: 'AI Chat Plugin',
-    message: '演示模式：这里展示后端接入后的最近错误格式。',
-    time: '2026-06-13 19:08'
+    source: 'AIChat',
+    message: '演示模式：未配置 OpenAI-compatible 服务密钥，请前往插件配置填写。',
+    time: '2026-12-24 07:12'
   },
   health_status: '正常',
   events: [
-    { message: '演示：OneBot v11 连接成功', time: '12:04', level: 'info' },
-    { message: '演示：Echo 插件完成热更新', time: '11:40', level: 'info' },
-    { message: '演示：Admin 权限缓存刷新', time: '10:18', level: 'info' },
-    { message: '演示：Schedule 插件已停用', time: '09:52', level: 'warning' }
+    { message: '演示：Lagrange V2 连接成功', time: '12:04', level: 'info' },
+    { message: '演示：MyParser 插件完成热更新', time: '11:40', level: 'info' },
+    { message: '演示：ShiroStatus 状态缓存刷新', time: '10:18', level: 'info' },
+    { message: '演示：Github 预览插件已停用', time: '09:52', level: 'warning' }
   ]
 }
 
 let demoAdapter: AdapterStatus = {
   loaded: true,
-  id: 'shirobot.adapter.onebot',
-  name: 'OneBot Adapter',
-  version: '0.1.0',
+  id: 'lagrange',
+  name: 'Lagrange V2',
+  version: '0.2.0',
   platform: 'qq',
-  assemblyPath: '/opt/shirobot/adapters/ShiroBot.Adapter.OneBot/ShiroBot.Adapter.OneBot.dll',
-  description: 'OneBot v11 平台连接适配器。',
+  assemblyPath: '/opt/shirobot/adapters/ShiroBot.LagrangeAdapter/ShiroBot.LagrangeAdapter.dll',
+  description: '基于 Lagrange.Core V2 的进程内 QQ 适配器，支持多实例、扫码与保存会话快速登录。',
   error: null,
   restartRequired: false,
   rollback: null
 }
 
 const demoAdapters: AdapterStatus[] = [demoAdapter, {
-  id: 'shirobot.adapter.telegram', name: 'Telegram Adapter', version: '0.1.0', platform: 'telegram', loaded: false,
-  assemblyPath: '/opt/shirobot/adapters/ShiroBot.Adapter.Telegram.dll', description: 'Telegram Bot API 平台连接适配器。', error: null, restartRequired: false, rollback: null
+  id: 'telegram', name: 'TgOfficialAdapter', version: '0.1.0', platform: 'telegram', loaded: false,
+  assemblyPath: '/opt/shirobot/adapters/TgOfficialAdapter/TgOfficialAdapter.dll', description: '接入 Telegram 机器人，支持收发消息和媒体、按钮与群组管理。', error: null, restartRequired: false, rollback: null
 }]
 
 const demoAdapterPackages: AdapterStatus[] = demoAdapters.map(item => ({ ...item, packageId: item.packageId || item.id, enabled: true }))
 
 const demoAdapterMarket: AdapterMarketEntry[] = [
-  { id: 'shirobot.adapter.onebot', name: 'OneBot Adapter', version: '0.2.0', platform: 'qq', description: 'OneBot v11 协议适配，支持 QQ 平台连接。', repository: 'ShirokaProject/ShiroBot.Adapter.OneBot', authors: ['Shirobot Core'], downloadCount: 12400, installedVersion: '0.1.0', health: 'available', asset: { url: 'https://github.com/ShirokaProject/ShiroBot.Adapter.OneBot/releases/download/v0.2.0/ShiroBot.Adapter.OneBot.zip', name: 'ShiroBot.Adapter.OneBot.zip', digest: `sha256:${'4'.repeat(64)}`, size: 256000 } },
-  { id: 'shirobot.adapter.telegram', name: 'Telegram Adapter', version: '0.1.0', platform: 'telegram', description: 'Telegram Bot API 平台连接。', repository: 'ShirokaProject/ShiroBot.Adapter.Telegram', authors: ['Community'], downloadCount: 4600, installedVersion: null, health: 'available', asset: { url: 'https://github.com/ShirokaProject/ShiroBot.Adapter.Telegram/releases/download/v0.1.0/ShiroBot.Adapter.Telegram.zip', name: 'ShiroBot.Adapter.Telegram.zip', digest: `sha256:${'5'.repeat(64)}`, size: 198000 } }
+  { id: 'milky', name: 'Milky', version: '0.2.0', platform: 'qq', description: '基于 Milky 协议的 QQ 平台连接适配器。', repository: 'ShirokaProject/Shirobot.Adapter.Milky', authors: ['ShirokaProject'], downloadCount: 6800, installedVersion: null, health: 'available', asset: { url: 'https://github.com/ShirokaProject/Shirobot.Adapter.Milky/releases/latest', name: 'Shirobot.Adapter.Milky.zip', digest: `sha256:${'3'.repeat(64)}`, size: 220000 } },
+  { id: 'qq-official', name: 'QQ 官方机器人', version: '0.2.0', platform: 'qq-official', description: '基于 QQ Bot OpenAPI v2 接入 QQ 官方机器人，支持群聊与私聊消息、Markdown 与按钮。', repository: 'ShirokaProject/Shirobot.Adapter.QQPlatform', authors: ['ShirokaProject'], downloadCount: 5400, installedVersion: null, health: 'available', asset: { url: 'https://github.com/ShirokaProject/Shirobot.Adapter.QQPlatform/releases/latest', name: 'ShiroBot.Adapter.QQPlatform.dll', digest: `sha256:${'2'.repeat(64)}`, size: 185000 } },
+  { id: 'lagrange', name: 'Lagrange V2', version: '0.3.0', platform: 'qq', description: '基于 Lagrange.Core V2 的进程内 QQ 适配器，支持多实例、扫码、账号密码和保存会话快速登录。', repository: 'ShirokaProject/ShiroBot.LagrangeAdapter', authors: ['ShirokaProject'], downloadCount: 12400, installedVersion: '0.2.0', health: 'available', asset: { url: 'https://github.com/ShirokaProject/ShiroBot.LagrangeAdapter/releases/latest', name: 'ShiroBot.LagrangeAdapter.zip', digest: `sha256:${'4'.repeat(64)}`, size: 256000 } },
+  { id: 'telegram', name: 'TgOfficialAdapter', version: '0.1.0', platform: 'telegram', description: '接入 Telegram 机器人，支持收发消息和媒体、使用按钮、管理群组。', repository: 'ShirokaProject/TgOfficialAdapter', authors: ['ShirokaProject'], downloadCount: 4600, installedVersion: '0.1.0', health: 'available', asset: { url: 'https://github.com/ShirokaProject/TgOfficialAdapter/releases/latest', name: 'TgOfficialAdapter.zip', digest: `sha256:${'5'.repeat(64)}`, size: 198000 } },
+  { id: 'telegram-user', name: 'TgUserAdapter', version: '0.1.0', platform: 'telegram', description: '通过 MTProto 接入 Telegram 个人账号，支持收发消息、媒体与查询会话历史。', repository: 'ShirokaProject/TgUserAdapter', authors: ['ShirokaProject'], downloadCount: 2300, installedVersion: null, health: 'available', asset: { url: 'https://github.com/ShirokaProject/TgUserAdapter/releases/latest', name: 'TgUserAdapter.zip', digest: `sha256:${'6'.repeat(64)}`, size: 210000 } }
 ]
 const demoPendingAdapterInstalls = new Map<string, AdapterStatus>()
 
@@ -126,70 +129,72 @@ const demoModels: ModelInfo[] = [
 
 const demoPlugins: BackendPlugin[] = [
   {
-    id: 'echo',
-    name: 'Echo',
-    author: 'Shirobot Core',
+    id: 'my-parser',
+    name: 'MyParser',
+    author: 'greepar',
+    repo: 'ShirokaProject/Shirobot.Plugin.MyParser',
     version: '1.0.0',
     latestVersion: '1.1.0',
     status: 'enabled',
     hasUpdate: true,
-    category: '基础能力',
-    description: '演示插件：提供基础回显、连通性测试与消息调试能力。',
+    category: 'media',
+    description: '解析哔哩哔哩、抖音、小红书、微信视频号、网易云音乐等平台链接并生成聊天预览。',
     permissions: ['读取消息', '发送消息'],
     history: [
-      { version: '1.0.0', date: '2026-06-01' },
-      { version: '0.9.0', date: '2026-05-18' }
+      { version: '1.0.0', date: '2026-10-01' },
+      { version: '0.9.0', date: '2026-09-18' }
     ]
   },
   {
-    id: 'admin',
-    name: 'Admin',
-    author: 'Shirobot Core',
-    repo: 'ShirokaProject/ShiroBot.Plugin.Admin',
+    id: 'shiro-status',
+    name: 'ShiroStatus',
+    author: 'ShirokaProject',
+    repo: 'ShirokaProject/Shirobot.Plugin.ShiroStatus',
     version: '1.2.1',
     latestVersion: '1.2.1',
     status: 'enabled',
     hasUpdate: false,
-    category: '管理',
-    description: '演示插件：管理员指令、权限分组、封禁与审计能力。',
-    permissions: ['读取成员', '管理群组', '写入配置'],
+    category: 'utility',
+    description: '查询机器人运行状态、系统资源与已加载模块信息。',
+    permissions: ['读取状态', '发送消息'],
     history: [
-      { version: '1.2.1', date: '2026-06-10' },
-      { version: '1.2.0', date: '2026-05-29' }
+      { version: '1.2.1', date: '2026-10-10' },
+      { version: '1.2.0', date: '2026-09-29' }
     ]
   },
   {
-    id: 'schedule',
-    name: 'Schedule',
-    author: 'Community',
-    repo: 'ShirokaProject/ShiroBot.Plugin.Schedule',
+    id: 'github-view',
+    name: 'Github 预览插件',
+    author: 'greepar',
+    repo: 'greepar/ShiroBot.Plugin.GithubView',
     version: '0.9.0',
     latestVersion: '1.0.0',
     status: 'disabled',
     hasUpdate: true,
-    category: '自动化',
-    description: '演示插件：定时任务、定时提醒与周期性消息推送。',
-    permissions: ['发送消息', '读取配置', '写入配置'],
+    category: 'render',
+    description: '解析 GitHub 仓库链接并渲染相关信息卡片。',
+    permissions: ['读取消息', '发送消息'],
     history: [
-      { version: '0.9.0', date: '2026-05-20' },
-      { version: '0.8.2', date: '2026-05-01' }
+      { version: '0.9.0', date: '2026-09-20' },
+      { version: '0.8.2', date: '2026-09-01' }
     ]
   },
   {
     id: 'ai-chat',
-    name: 'AI Chat',
-    author: 'Shiro Labs',
+    name: 'AIChat',
+    author: 'greepar',
+    repo: 'ShirokaProject/Shirobot.Plugin.AIChat',
     version: '0.6.0',
     latestVersion: '0.6.0',
     status: 'error',
     hasUpdate: false,
-    category: 'AI',
-    description: '演示插件：接入大模型，实现群聊问答、总结和角色对话。',
-    errorMessage: '演示错误：请配置 provider credentials。',
+    category: 'ai',
+    description: '支持 OpenAI-compatible 服务、多模型、共享上下文、图片与文件输入和网络搜索的 AI 聊天插件。',
+    errorMessage: '演示错误：请配置 OpenAI-compatible 服务密钥。',
     permissions: ['读取消息', '发送消息', '访问外部 API'],
     history: [
-      { version: '0.6.0', date: '2026-06-05' },
-      { version: '0.5.2', date: '2026-05-22' }
+      { version: '0.6.0', date: '2026-10-05' },
+      { version: '0.5.2', date: '2026-09-22' }
     ]
   }
 ]
