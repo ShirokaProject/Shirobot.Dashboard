@@ -13,8 +13,9 @@
       />
       <span class="mobile-brand-name" translate="no">Shirobot</span>
     </div>
+    <div id="top-bar-leading" class="top-bar-leading"></div>
     <div class="top-actions-row">
-      <SessionStatusChip v-if="BACKEND_SWITCHING_ENABLED" />
+      <SessionStatusChip v-if="backendSwitchingEnabled" />
       <button v-else type="button" class="logout-button" aria-label="退出登录" title="退出登录" @click="logout">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9" /></svg>
       </button>
@@ -27,7 +28,7 @@
 import SessionStatusChip from './SessionStatusChip.vue'
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { BACKEND_SWITCHING_ENABLED } from '../../auth/backends'
+import { backendSwitchingEnabled } from '../../auth/backends'
 import { confirmLogout } from '../../auth/logout'
 import ThemeControls from './ThemeControls.vue'
 import avatarUrl from '../../assets/images/avatar.png'
@@ -90,14 +91,20 @@ function logout() {
   top: 0;
   z-index: 30;
   isolation: isolate;
-  min-height: 80px;
+  min-height: 56px;
   display: flex;
   align-items: center;
-  /* Only the actions are visible, at the trailing edge */
-  justify-content: flex-end;
-  gap: var(--md-space-6);
-  padding: var(--md-space-5) var(--md-space-8) var(--md-space-3);
+  justify-content: space-between;
+  gap: var(--md-space-4);
+  padding: var(--md-space-2) var(--md-space-5);
   background: var(--app-bg);
+}
+
+.top-bar-leading {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
 }
 
 .page-heading {
@@ -175,6 +182,10 @@ function logout() {
 
   .mobile-brand {
     display: flex;
+  }
+
+  .top-bar-leading {
+    display: none;
   }
 
   .md3-top-app-bar {

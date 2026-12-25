@@ -6,6 +6,7 @@ import type { PluginConfigSchemaItem } from '../../api/plugins/config'
 import { toastError } from '../../features/toast'
 
 export const DATA_MIGRATION_GROUP_KEY = 'data_migration'
+export const APPEARANCE_GROUP_KEY = 'appearance'
 
 export interface HostConfigField extends ConfigField {
   path: string
@@ -71,6 +72,8 @@ function collectFields(
       continue
     }
     if (item.type === 'object') continue
+    // Message ID display is toggled directly on the Logs page; host always records IDs.
+    if (path === 'showid') continue
 
     fields.push({
       item,
@@ -208,6 +211,7 @@ export function useConfigPage() {
       if (nullPaths.length) loadWarning.value = `服务器配置含 null：${nullPaths.join('、')}。保存前请填写这些值。`
       loadedSnapshot.value = JSON.stringify(config)
       if (activeGroup.value !== DATA_MIGRATION_GROUP_KEY &&
+          activeGroup.value !== APPEARANCE_GROUP_KEY &&
           !groups.value.some(group => group.key === activeGroup.value)) {
         activeGroup.value = groups.value[0]?.key ?? ''
       }
@@ -246,6 +250,7 @@ export function useConfigPage() {
 
   watch(groups, next => {
     if (activeGroup.value !== DATA_MIGRATION_GROUP_KEY &&
+        activeGroup.value !== APPEARANCE_GROUP_KEY &&
         !next.some(group => group.key === activeGroup.value)) {
       activeGroup.value = next[0]?.key ?? ''
     }

@@ -96,7 +96,9 @@ router.beforeEach(async to => {
   const hasSession = hasDashboardSession() || (!deliberateLogin && await autoSignIn())
 
   if (!isPublicRoute && !hasSession) {
-    return { name: 'Login' }
+    return to.hash.toLowerCase() === '#demo'
+      ? { name: 'Login', hash: to.hash }
+      : { name: 'Login' }
   }
 
   // `?switch` lets a signed-in user open the login page to pick or add another backend.

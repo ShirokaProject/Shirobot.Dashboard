@@ -44,6 +44,9 @@
               </button>
             </div>
           </section>
+          <router-link class="appearance-more" :to="{ path: '/config', query: { group: 'appearance' } }" @click="closeAppearancePanel">
+            更多外观与字体设置 →
+          </router-link>
         </div>
       </Transition>
     </div>
@@ -54,18 +57,17 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import ThemeModeSwitch from './ThemeModeSwitch.vue'
 import {
-  DEFAULT_COLOR_THEME,
-  THEME_STORAGE_KEYS,
   activeColorMode,
+  activeColorTheme,
   applyColorTheme,
   colorThemes,
-  isColorThemeKey,
+  commitColorTheme,
   type ColorThemeKey
 } from '../../theme'
 
 const themes = colorThemes
 const activeMode = activeColorMode
-const activeColor = ref<ColorThemeKey>(DEFAULT_COLOR_THEME)
+const activeColor = activeColorTheme
 const appearancePanelOpen = ref(false)
 const controlsRoot = ref<HTMLElement | null>(null)
 
@@ -78,9 +80,7 @@ function restoreAppearance() {
 }
 
 function setColor(color: ColorThemeKey) {
-  activeColor.value = color
-  applyColorTheme(color)
-  localStorage.setItem(THEME_STORAGE_KEYS.color, color)
+  commitColorTheme(color)
 }
 
 function closeAppearancePanel() {
@@ -102,9 +102,6 @@ function handleOutsidePointerDown(event: PointerEvent) {
 }
 
 onMounted(() => {
-  const savedColor = localStorage.getItem(THEME_STORAGE_KEYS.color)
-  if (isColorThemeKey(savedColor)) setColor(savedColor)
-
   document.addEventListener('pointerdown', handleOutsidePointerDown)
 })
 
@@ -277,6 +274,21 @@ onBeforeUnmount(() => {
 
 .theme-option.chrome .theme-swatch {
   background: var(--app-swatch-chrome);
+}
+
+.appearance-more {
+  display: block;
+  padding: var(--md-space-2) var(--md-space-3);
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+  color: var(--app-action-text);
+  font: var(--md-sys-typescale-label-medium);
+  text-align: right;
+  text-decoration: none;
+}
+
+.appearance-more:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 @media (max-width: 599px) {

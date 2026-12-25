@@ -90,7 +90,7 @@ onBeforeUnmount(() => {
   gap: 16px;
   margin-bottom: 20px;
   padding: 16px 20px;
-  border-radius: 16px;
+  border-radius: var(--md-sys-shape-card);
   background: var(--md-sys-color-tertiary-container);
   color: var(--md-sys-color-on-tertiary-container);
 }

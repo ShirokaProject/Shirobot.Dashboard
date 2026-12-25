@@ -2,6 +2,8 @@
 // Names and addresses live in localStorage; a key is stored only when the user ticks
 // "记住密钥" on that profile, otherwise it stays in the per-tab session (see session.ts).
 
+import { multiBackendAllowed } from '../features/dashboardPrefs'
+
 export interface BackendProfile {
   id: string
   name: string
@@ -24,6 +26,9 @@ export const DEFAULT_BASE_URL: string = import.meta.env.VITE_API_BASE_URL ?? ''
 export const BACKEND_SWITCHING_ENABLED: boolean =
   Boolean(DEFAULT_BASE_URL) || import.meta.env.VITE_ENABLE_BACKEND_SWITCH === 'true'
 
+/** Reactive multi-backend switch controlled in 配置中心 -> 面板设置 (persisted in localStorage). */
+export const backendSwitchingEnabled = multiBackendAllowed
+
 function readProfiles(): BackendProfile[] {
   try {
     const raw = localStorage.getItem(BACKENDS_STORAGE_KEY)
@@ -31,8 +36,8 @@ function readProfiles(): BackendProfile[] {
     if (!Array.isArray(parsed)) return []
     return parsed.filter((item): item is BackendProfile =>
       Boolean(item) && typeof item.id === 'string' && typeof item.name === 'string' && typeof item.baseUrl === 'string'
-      // A dashboard that is not bound to its host has no "same origin" backend to offer
-      && (!BACKEND_SWITCHING_ENABLED || item.baseUrl !== '' || Boolean(DEFAULT_BASE_URL))
+      // Keep same-origin profiles on same-origin deployments; drop empty baseUrl only when built with an explicit remote DEFAULT_BASE_URL
+      && (item.baseUrl !== '' || !DEFAULT_BASE_URL)
     )
   } catch {
     return []

@@ -1,50 +1,78 @@
-/* Host config: categories card | editor card, connected like the plugin config workspace. */
+/*
+ * 配置中心 (Config.vue)
+ * Aligned with Overview, Plugins, Adapters & Logs: 1520px centered frame, 20dp surface panels,
+ * sticky compact left navigation card, and content-hugging editor panel.
+ */
 .config-page {
   display: grid;
-  width: 100%;
-  min-height: calc(100vh - 144px);
-  grid-template-columns: 240px minmax(0, 1fr);
-  gap: var(--md-space-3);
+  width: min(100%, 1520px);
+  margin-inline: auto;
+  grid-template-columns: minmax(256px, 288px) minmax(0, 1fr);
+  gap: var(--md-space-4);
+  align-items: start;
 }
 
 .panel {
   min-width: 0;
-  border-radius: var(--corner-inner);
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-large-increased);
   background: var(--app-card);
   box-shadow: var(--app-card-shadow);
+}
+
+:global(:root[data-color='chrome']:not([data-mode='dark'])) .panel {
+  border-color: transparent;
 }
 
 /* ---------- categories ---------- */
 
 .page-nav {
   position: sticky;
-  top: 0;
-  max-height: calc(100vh - 144px);
+  top: var(--md-space-1);
+  max-height: calc(100dvh - 88px);
   display: flex;
   flex-direction: column;
   gap: 2px;
   overflow-y: auto;
   box-sizing: border-box;
-  padding: var(--md-space-3) var(--md-space-2);
-  border-top-left-radius: var(--corner-outer);
-  border-bottom-left-radius: var(--corner-outer);
+  padding: var(--md-space-3);
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-sys-color-outline-variant) transparent;
+}
+
+.nav-section-label {
+  margin: var(--md-space-1) var(--md-space-3);
+  color: var(--app-text-muted);
+  font: var(--md-sys-typescale-label-small);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.nav-divider {
+  height: 1px;
+  margin: var(--md-space-2) var(--md-space-2);
+  background: var(--app-card-outline);
 }
 
 .nav-pill {
-  min-height: 48px;
+  min-height: 42px;
   display: grid;
   grid-template-columns: 20px minmax(0, 1fr) auto;
   align-items: center;
   gap: var(--md-space-3);
-  padding: 0 var(--md-space-4);
+  padding: 0 var(--md-space-3);
   border: 0;
   border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
   font: var(--md-sys-typescale-label-large);
+  font-size: 13px;
   text-align: left;
-  transition: background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
+  transition:
+    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
 }
 
 .nav-pill span {
@@ -52,15 +80,19 @@
 }
 
 .nav-pill .md-icon {
-  font-size: 20px;
+  font-size: 19px;
 }
 
 .nav-pill small {
   font: var(--md-sys-typescale-label-small);
+  font-size: 11px;
+  opacity: 0.78;
 }
 
-.nav-pill:hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+@media (hover: hover) and (pointer: fine) {
+  .nav-pill:hover {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  }
 }
 
 .nav-pill:focus-visible {
@@ -75,15 +107,16 @@
 
 .nav-pill.selected span {
   color: inherit;
-  font-weight: 700;
+  font-weight: 600;
 }
 
-/* Sits at the bottom of the column */
 .nav-foot {
-  margin: auto 0 0;
-  padding: var(--md-space-4) var(--md-space-3) var(--md-space-1);
-  color: var(--md-sys-color-on-surface-variant);
+  margin: var(--md-space-3) 0 0;
+  padding: var(--md-space-3) var(--md-space-3) var(--md-space-1);
+  border-top: 1px solid var(--app-card-outline);
+  color: var(--app-text-muted);
   font: var(--md-sys-typescale-body-small);
+  line-height: 18px;
 }
 
 .nav-foot a {
@@ -110,28 +143,26 @@
 .page-editor {
   display: flex;
   flex-direction: column;
-  border-top-right-radius: var(--corner-outer);
-  border-bottom-right-radius: var(--corner-outer);
 }
 
 .page-head {
   display: flex;
   align-items: center;
-  gap: var(--md-space-4);
-  padding: var(--md-space-5) var(--md-space-6);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+  gap: var(--md-space-3);
+  padding: var(--md-space-4) var(--md-space-6);
+  border-bottom: 1px solid var(--app-card-outline);
 }
 
 .head-icon {
-  width: 44px;
-  height: 44px;
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
   border-radius: var(--md-sys-shape-corner-medium);
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .head-title {
@@ -146,8 +177,8 @@
 }
 
 .head-title p {
-  margin: 0;
-  color: var(--md-sys-color-on-surface-variant);
+  margin: 2px 0 0;
+  color: var(--app-text-muted);
   font: var(--md-sys-typescale-body-small);
 }
 
@@ -155,7 +186,6 @@
   display: inline-flex;
   align-items: center;
   gap: var(--md-space-2);
-  /* A long status ellipsizes instead of squeezing the title */
   max-width: 40%;
   overflow: hidden;
   color: var(--md-sys-color-on-surface-variant);
@@ -214,7 +244,7 @@
   color: var(--md-sys-color-error);
 }
 
-/* ---------- rows ---------- */
+/* ---------- schema field container ---------- */
 
 .group-card {
   padding: 0 var(--md-space-5);
@@ -223,10 +253,9 @@
 }
 
 .group-card > * + * {
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  border-top: 1px solid var(--app-card-outline);
 }
 
-/* Inputs sit on the tinted card, so give them the card's paper color to stand out */
 .group-card :deep(.el-input__wrapper),
 .group-card :deep(.el-select__wrapper),
 .group-card :deep(.el-input-tag__wrapper) {
@@ -251,91 +280,8 @@
   color: inherit;
 }
 
-/* Short controls sit beside their label; free text stacks below it */
-.row {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--md-space-2) var(--md-space-6);
-  padding: var(--md-space-4) 0;
-}
-
-.row.stacked {
-  grid-template-columns: minmax(0, 1fr);
-}
-
-.row-text {
-  min-width: 0;
-}
-
-.row-text label,
-.row-label {
-  display: block;
-  color: var(--md-sys-color-on-surface);
-  font: var(--md-sys-typescale-title-small);
-}
-
-.row-text p {
-  margin: 2px 0 0;
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-body-small);
-}
-
-/* The raw key, for people matching fields against the config file */
-.row-text code {
-  color: var(--app-text-muted);
-  font: 400 11px / 16px var(--font-mono);
-  opacity: 0.75;
-  transition: opacity var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard);
-}
-
-.row-text code::before {
-  content: '(';
-}
-
-.row-text code::after {
-  content: ')';
-}
-
-.row:hover .row-text code {
-  opacity: 1;
-}
-
-.control-select {
-  width: 220px;
-}
-
-.token-field {
-  display: flex;
-  gap: var(--md-space-2);
-}
-
-.token-field .md-icon {
-  font-size: 18px;
-}
-
-.row :deep(.github-mark) {
-  font-size: 16px;
-}
-
-/* Consequence of the switch just above; the row border is the separator */
-.inline-warning {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--md-space-2);
-  padding: var(--md-space-3) 0;
-  color: var(--md-sys-color-error);
-  font: var(--md-sys-typescale-body-small);
-}
-
-.inline-warning .md-icon {
-  flex: 0 0 auto;
-  font-size: 16px;
-}
-
 @media (max-width: 839px) {
   .config-page {
-    min-height: 0;
     grid-template-columns: minmax(0, 1fr);
   }
 
@@ -343,32 +289,24 @@
     position: static;
     max-height: none;
     flex-flow: row wrap;
-    border-radius: var(--corner-outer) var(--corner-outer) var(--corner-inner) var(--corner-inner);
   }
 
+  .nav-section-label,
+  .nav-divider,
   .nav-foot {
     display: none;
   }
 
-  .page-editor {
-    border-radius: var(--corner-inner) var(--corner-inner) var(--corner-outer) var(--corner-outer);
-  }
-
   .page-head {
     flex-wrap: wrap;
+    padding: var(--md-space-4);
+  }
+
+  .page-body {
+    padding: var(--md-space-4);
   }
 
   .head-state {
     display: none;
-  }
-}
-
-@media (max-width: 599px) {
-  .row {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .token-field {
-    flex-direction: column;
   }
 }
