@@ -20,7 +20,6 @@ import { faceFor, greetingFor } from '../../features/overview/greeting'
 import { describeRunMode, isContainerRuntime } from '../../features/overview/runtime'
 import { getDashboardSession, getSessionModeLabel } from '../../auth/session'
 import { useBackgroundRefresh } from '../../features/hostState/backgroundRefresh'
-import { useLogsPage } from '../logs/Logs'
 
 const WEEKDAYS = ['日', '一', '二', '三', '四', '五', '六']
 
@@ -33,8 +32,6 @@ function describeLoadError(error: unknown, what: string) {
 
 export type LogLevelFilter = 'ALL' | 'WARN' | 'ERROR'
 export type StatusTone = 'primary' | 'success' | 'warning' | 'error' | 'neutral'
-
-const RECENT_LOG_LIMIT = 8
 
 export const logLevelFilters: Array<{ key: LogLevelFilter; label: string }> = [
   { key: 'ALL', label: '全部' },
@@ -110,12 +107,10 @@ export function logTone(level: LogLevel): StatusTone {
 export function useOverviewPage() {
   const overview = ref<OverviewResponse | null>(null)
   const adapters = ref<AdapterStatus[]>([])
-  const { runtimeLogs: logs, loadError: logsError, refreshLogs: loadLogs } = useLogsPage()
   const plugins = ref<Plugin[]>([])
   const loadError = ref('')
   const adaptersError = ref('')
   const pluginsError = ref('')
-  const levelFilter = ref<LogLevelFilter>('ALL')
   const busyAdapterId = ref('')
   const powerPending = ref<HostPowerAction | null>(null)
 
@@ -150,19 +145,6 @@ export function useOverviewPage() {
   })
 
   const onlineAdapterCount = computed(() => adapters.value.filter(adapter => adapter.loaded && !adapter.error).length)
-
-  const visibleLogs = computed(() => {
-    const filtered = levelFilter.value === 'ALL'
-      ? logs.value
-      : logs.value.filter(log => levelFilter.value === 'ERROR' ? log.level === 'ERROR' : log.level === 'WARN' || log.level === 'ERROR')
-    return filtered.slice(-RECENT_LOG_LIMIT).reverse()
-  })
-
-  const logCounts = computed(() => ({
-    ALL: logs.value.length,
-    WARN: logs.value.filter(log => log.level === 'WARN' || log.level === 'ERROR').length,
-    ERROR: logs.value.filter(log => log.level === 'ERROR').length
-  }))
 
   // Live clock for the greeting card
   const now = ref(new Date())
@@ -327,7 +309,6 @@ export function useOverviewPage() {
     messageTotal,
     loadAdapters,
     loadPlugins,
-    loadLogs,
     health,
     uptime,
     botVersion,
@@ -336,14 +317,10 @@ export function useOverviewPage() {
     onlineAdapterCount,
     pluginSummary,
     pluginsError,
-    visibleLogs,
-    logCounts,
-    levelFilter,
     bars,
     peakBar,
     loadError,
     adaptersError,
-    logsError,
     busyAdapterId,
     powerPending,
     toggleAdapter,
