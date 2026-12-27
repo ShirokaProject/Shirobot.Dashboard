@@ -1,66 +1,75 @@
 <template>
-  <aside class="compact-rail" aria-label="日志快捷导航">
+  <aside class="compact-rail" aria-label="日志快捷导轨">
     <button
       type="button"
-      class="compact-btn expand"
-      title="展开侧栏 (Ctrl+B)"
-      aria-label="展开侧栏"
+      class="compact-btn"
+      title="展开完整导航面板 (Ctrl+B)"
+      aria-label="展开完整导航面板"
       @click="emit('expand')"
     >
       <MdIcon name="arrow_back" class="expand-icon" />
     </button>
 
-    <span class="compact-sep" aria-hidden="true" />
-
-    <LayoutGroup id="logs-compact-sources">
-      <div class="compact-group" role="list" aria-label="日志来源">
-        <button
-          v-for="item in flatSources"
-          :key="item.key"
-          type="button"
-          class="compact-btn"
-          :class="{ active: activeSource === item.key }"
-          :title="`${item.label} (${item.count})`"
-          :aria-label="`${item.label} (${item.count})`"
-          :aria-current="activeSource === item.key ? 'true' : undefined"
-          @click="emit('selectSource', item.key)"
-        >
-          <motion.span
-            v-if="activeSource === item.key"
-            layout-id="logs-compact-source-thumb"
-            class="compact-thumb"
-            :transition="SPRING_PILL"
-            aria-hidden="true"
-          />
-          <span class="compact-icon-inner">
-            <MdIcon :name="item.icon" />
-          </span>
-          <span v-if="item.errors" class="compact-dot error" aria-hidden="true" />
-        </button>
-      </div>
-    </LayoutGroup>
-
-    <span class="compact-sep" aria-hidden="true" />
-
     <button
       type="button"
       class="compact-btn"
-      :title="`日志浏览器 logs/ (${runCount} 个文件)`"
-      aria-label="展开日志浏览器"
-      @click="emit('expand')"
+      title="纯净预览（完全隐藏左侧导轨）"
+      aria-label="纯净预览"
+      @click="emit('hide')"
     >
-      <MdIcon name="folder" />
+      <MdIcon name="close" />
     </button>
 
-    <button
-      type="button"
-      class="compact-btn"
-      title="级别筛选与时间范围"
-      aria-label="展开级别与时间"
-      @click="emit('expand')"
-    >
-      <MdIcon name="calendar_today" />
-    </button>
+    <span class="compact-sep" aria-hidden="true" />
+
+    <div class="compact-group" role="group" aria-label="快捷切换二级视图">
+      <button
+        type="button"
+        class="compact-btn"
+        title="展开到「来源与筛选」"
+        aria-label="展开到来源与筛选"
+        @click="emit('openTab', 'sources')"
+      >
+        <MdIcon name="description" />
+      </button>
+      <button
+        type="button"
+        class="compact-btn"
+        :title="`展开到「历史日志」(${runCount} 份运行记录)`"
+        aria-label="展开到历史日志"
+        @click="emit('openTab', 'history')"
+      >
+        <MdIcon name="folder" />
+      </button>
+    </div>
+
+    <span class="compact-sep" aria-hidden="true" />
+
+    <div class="compact-group compact-sources" role="list" aria-label="日志来源">
+      <button
+        v-for="item in flatSources"
+        :key="item.key"
+        type="button"
+        class="compact-btn"
+        :class="{ active: activeSource === item.key }"
+        :title="`${item.label} (${item.count})`"
+        :aria-label="`${item.label} (${item.count})`"
+        :aria-current="activeSource === item.key ? 'true' : undefined"
+        @click="emit('selectSource', item.key)"
+      >
+        <motion.span
+          class="compact-active-bg"
+          :variants="PILL_FADE_VARIANTS"
+          :initial="false"
+          :animate="activeSource === item.key ? 'selected' : 'idle'"
+          aria-hidden="true"
+        />
+        <span class="compact-icon-inner">
+          <MdIcon :name="item.icon" />
+        </span>
+        <span v-if="item.errors" class="compact-dot error" aria-hidden="true" />
+      </button>
+    </div>
 
     <span class="compact-sep" aria-hidden="true" />
 
@@ -80,20 +89,21 @@
       type="button"
       class="compact-btn"
       :title="terminalTheme === 'dark' ? '切换为亮色终端' : '切换为深黑终端'"
-      aria-label="切换终端配色"
+      aria-label="切换日志终端配色"
       @click="emit('toggleTheme')"
     >
-      <span class="compact-id">{{ terminalTheme === 'dark' ? '深' : '亮' }}</span>
+      <MdIcon :name="terminalTheme === 'dark' ? 'dark_mode' : 'light_mode'" />
     </button>
   </aside>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { LayoutGroup, motion } from 'motion-v'
+import { motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
 import type { LogTerminalTheme } from '../../../features/dashboardPrefs'
-import { SPRING_PILL } from '../../../features/motionPresets'
+import { PILL_FADE_VARIANTS } from '../../../features/motionPresets'
+import type { LogPanelTab } from './LogSidePanel.vue'
 import type { LogRailGroup, LogRailSource } from './LogSourceRail.vue'
 
 const props = defineProps<{
@@ -108,6 +118,8 @@ const props = defineProps<{
 const emit = defineEmits<{
   selectSource: [key: string]
   expand: []
+  hide: []
+  openTab: [tab: LogPanelTab]
   toggleIds: []
   toggleTheme: []
 }>()
@@ -117,7 +129,7 @@ function iconForKind(kind: string) {
   if (kind === 'login') return 'shield'
   if (kind === 'adapter') return 'deployed_code'
   if (kind === 'plugin') return 'extension'
-  return 'computer'
+  return 'terminal'
 }
 
 const flatSources = computed(() => [
@@ -131,12 +143,12 @@ const flatSources = computed(() => [
 <style scoped>
 .compact-rail {
   width: 52px;
+  height: 100%;
   min-height: 0;
-  max-height: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: var(--md-space-2) 6px;
   overflow-y: auto;
   scrollbar-width: none;
@@ -144,7 +156,6 @@ const flatSources = computed(() => [
   border-radius: var(--md-sys-shape-corner-large-increased);
   background: var(--app-card);
   box-shadow: var(--app-card-shadow);
-  align-self: start;
 }
 
 .compact-rail::-webkit-scrollbar {
@@ -162,6 +173,17 @@ const flatSources = computed(() => [
   gap: 3px;
 }
 
+.compact-sources {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.compact-sources::-webkit-scrollbar {
+  display: none;
+}
+
 .compact-sep {
   width: 22px;
   height: 1px;
@@ -172,6 +194,7 @@ const flatSources = computed(() => [
 
 .compact-btn {
   position: relative;
+  isolation: isolate;
   width: 36px;
   height: 36px;
   flex: 0 0 auto;
@@ -185,13 +208,28 @@ const flatSources = computed(() => [
   font-size: 18px;
   cursor: pointer;
   transition:
-    background var(--md-sys-motion-duration-short2) var(--app-ease-out),
     color var(--md-sys-motion-duration-short2) var(--app-ease-out),
     transform var(--app-motion-press) var(--app-ease-out);
 }
 
+.compact-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short2) var(--app-ease-out);
+}
+
 .compact-btn:active {
   transform: scale(0.94);
+}
+
+.compact-btn:active::before {
+  opacity: 1;
 }
 
 .compact-btn:focus-visible {
@@ -200,8 +238,11 @@ const flatSources = computed(() => [
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .compact-btn:hover::before {
+    opacity: 0.5;
+  }
+
   .compact-btn:not(.active):hover {
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
     color: var(--md-sys-color-on-surface);
   }
 }
@@ -210,17 +251,19 @@ const flatSources = computed(() => [
   color: var(--md-sys-color-on-secondary-container);
 }
 
-.compact-thumb {
+.compact-active-bg {
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: var(--md-sys-shape-corner-medium);
   background: var(--md-sys-color-secondary-container);
+  transform-origin: center;
   pointer-events: none;
 }
 
 .compact-icon-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
 }
 
@@ -232,6 +275,7 @@ const flatSources = computed(() => [
   position: absolute;
   top: 6px;
   right: 6px;
+  z-index: 3;
   width: 6px;
   height: 6px;
   border-radius: var(--md-sys-shape-corner-full);
@@ -239,6 +283,8 @@ const flatSources = computed(() => [
 }
 
 .compact-id {
+  position: relative;
+  z-index: 2;
   font-size: 11px;
   font-weight: 700;
   line-height: 1;

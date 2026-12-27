@@ -427,11 +427,11 @@ const demoLogRuns = (() => {
 })()
 
 const demoLogSources: LogSourceInfo[] = [
-  { source: 'system', description: '系统运行日志', plugin_name: 'system' },
-  { source: 'Plugin Loader', description: '插件加载器日志', plugin_name: 'Plugin Loader' },
-  { source: 'OneBot v11', description: 'OneBot v11 适配器日志', plugin_name: 'OneBot v11' },
-  { source: 'Schedule Plugin', description: 'Schedule 插件日志', plugin_name: 'Schedule Plugin' },
-  { source: 'AI Chat Plugin', description: 'AI Chat 插件日志', plugin_name: 'AI Chat Plugin' },
+  { source: 'system', description: '系统运行日志', plugin_name: 'system', kind: 'system' },
+  { source: 'Plugin Loader', description: '插件加载器日志', plugin_name: 'Plugin Loader', kind: 'system' },
+  { source: 'OneBot v11', description: 'OneBot v11 适配器日志', plugin_name: 'OneBot v11', kind: 'adapter' },
+  { source: 'Schedule Plugin', description: 'Schedule 插件日志', plugin_name: 'Schedule Plugin', kind: 'plugin' },
+  { source: 'AI Chat Plugin', description: 'AI Chat 插件日志', plugin_name: 'AI Chat Plugin', kind: 'plugin' },
   { source: 'login', description: '登录成功、密钥错误和封禁记录', plugin_name: 'API 登录', kind: 'login' }
 ]
 
@@ -715,26 +715,31 @@ function demoLogTime(offsetSeconds = 0) {
   return new Date(Date.now() - offsetSeconds * 1000).toTimeString().slice(0, 8)
 }
 
-/** Replays some history, then emits a line every few seconds. Returns a stop function. */
+/**
+ * Replays a realistic multi-hour history modeled on real shirobot JSONL archives
+ * without continuously auto-appending lines that yank the reader's scroll position.
+ */
 export function openDemoLogStream(onMessage: (message: LogStreamMessage) => void) {
-  const history = Array.from({ length: 64 }, (_, index) => ({
-    ...(index === 0 ? demoStreamLines[0] : demoStreamLines[(index - 1) % (demoStreamLines.length - 1) + 1]),
-    time: demoLogTime((64 - index) * 7)
-  }))
+  const now = new Date()
+  const dayStart = new Date(now)
+  dayStart.setHours(0, 0, 0, 0)
+  const spanSeconds = Math.max(3600, Math.floor((now.getTime() - dayStart.getTime()) / 1000))
+  const total = 96
+  const history = Array.from({ length: total }, (_, index) => {
+    const ratio = total > 1 ? index / (total - 1) : 1
+    const offsetSeconds = Math.round(spanSeconds * (1 - ratio))
+    const sample = index === 0 ? demoStreamLines[0] : demoStreamLines[(index - 1) % (demoStreamLines.length - 1) + 1]
+    return {
+      ...sample,
+      time: demoLogTime(offsetSeconds)
+    }
+  })
   const start = window.setTimeout(() => {
     onMessage({ type: 'connected', source: 'ALL', tail: history.length })
     onMessage({ type: 'history', data: history })
-  }, 200)
-  let cursor = 0
-  const tick = window.setInterval(() => {
-    // Mostly chat traffic, with the occasional warning or error
-    const pool = demoStreamLines.slice(3)
-    const line = pool[(cursor++ * 7) % pool.length]
-    onMessage({ type: 'logs', data: [{ ...line, time: demoLogTime() }] })
-  }, 2500)
+  }, 150)
   return () => {
     window.clearTimeout(start)
-    window.clearInterval(tick)
   }
 }
 

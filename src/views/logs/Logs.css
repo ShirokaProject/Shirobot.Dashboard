@@ -1,39 +1,73 @@
 /*
- * Running Logs (Logs.vue) macro grid only.
- * Mirrors Overview, Plugins & Adapters 1520px side-stack + primary panel rhythm.
+ * Running Logs (Logs.vue) macro layout with explicit 3-state asymmetric sidebar transition:
+ * expanded (296px) ↔ rail (52px) ↔ hidden (0px, pure preview).
  */
 .logs-page {
-  display: grid;
+  display: flex;
   width: min(100%, 1520px);
   margin-inline: auto;
   height: calc(100vh - var(--app-top-bar-height) - var(--md-space-1) - var(--md-space-5));
   height: calc(100dvh - var(--app-top-bar-height) - var(--md-space-1) - var(--md-space-5));
   min-height: 480px;
-  grid-template-columns: minmax(264px, 296px) minmax(0, 1fr);
   gap: var(--md-space-4);
   align-items: stretch;
+  transition: gap 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.logs-page.immersive {
+.logs-page.mode-rail,
+.logs-page.mode-hidden {
   width: 100%;
-  grid-template-columns: 52px minmax(0, 1fr);
 }
 
-.logs-side-stack {
-  min-width: 0;
+.logs-page.mode-hidden {
+  gap: 0;
+}
+
+.logs-side-slot {
+  position: relative;
+  flex: 0 0 auto;
+  width: 52px;
+  height: 100%;
   min-height: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--md-space-4);
-  align-self: start;
-  max-height: 100%;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-width: none;
+  overflow: hidden;
+  transition: width 220ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.logs-side-stack::-webkit-scrollbar {
-  display: none;
+.logs-side-slot.mode-expanded {
+  width: 296px;
+}
+
+.logs-side-slot.mode-rail {
+  width: 52px;
+}
+
+.logs-side-slot.mode-hidden {
+  width: 0;
+}
+
+/* Always-mounted layers cross-fade asymmetrically (exit fast, enter slightly delayed)
+   so inner content never squishes or races during width changes. */
+.side-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  min-height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-6px);
+  transition:
+    opacity 95ms cubic-bezier(0.3, 0, 1, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.side-layer.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+  transition:
+    opacity 160ms cubic-bezier(0.23, 1, 0.32, 1) 45ms,
+    transform 180ms cubic-bezier(0.23, 1, 0.32, 1) 30ms;
 }
 
 .panel {
@@ -50,16 +84,37 @@
 }
 
 .stream {
+  flex: 1;
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
 @media (max-width: 960px) {
-  .logs-page,
-  .logs-page.immersive {
+  .logs-page {
     height: auto;
-    grid-template-columns: minmax(0, 1fr);
+    flex-direction: column;
+  }
+
+  .logs-side-slot,
+  .logs-side-slot.mode-expanded,
+  .logs-side-slot.mode-rail {
+    width: 100%;
+    height: auto;
+  }
+
+  .logs-side-slot.mode-hidden {
+    display: none;
+  }
+
+  .side-layer {
+    position: relative;
+    height: auto;
+    display: none;
+  }
+
+  .side-layer.active {
+    display: block;
   }
 
   .stream {
@@ -71,5 +126,13 @@
   .stream {
     height: min(74dvh, calc(100dvh - 196px));
     min-height: 380px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logs-page,
+  .logs-side-slot,
+  .side-layer {
+    transition: none;
   }
 }
