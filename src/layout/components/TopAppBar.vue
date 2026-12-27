@@ -91,7 +91,7 @@ function logout() {
   top: 0;
   z-index: 30;
   isolation: isolate;
-  min-height: 56px;
+  min-height: var(--app-top-bar-height);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -166,14 +166,12 @@ function logout() {
 
 @media (min-width: 600px) and (max-width: 839px) {
   .md3-top-app-bar {
-    min-height: 88px;
     padding-inline: var(--md-space-6);
   }
 }
 
 @media (max-width: 599px) {
   .md3-top-app-bar {
-    min-height: 64px;
     align-items: center;
     flex-direction: row;
     gap: var(--md-space-2);
@@ -243,6 +241,41 @@ function logout() {
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
+}
+
+@media (min-width: 840px) {
+  .md3-top-app-bar {
+    /* The content area adds another 4px below the bar. */
+    padding-block: var(--md-space-4) var(--md-space-3);
+  }
+
+  .top-actions-row {
+    height: 40px;
+    gap: 0;
+    padding-right: 2px;
+    border: 1px solid var(--app-card-outline);
+    border-radius: var(--md-sys-shape-corner-full);
+    background: var(--app-card);
+  }
+
+  .top-actions-row .top-actions {
+    gap: 3px;
+  }
+
+  .top-actions-row .top-actions::before {
+    content: '';
+    width: 1px;
+    height: 18px;
+    background: var(--app-card-outline);
+  }
+
+  .top-actions-row .logout-button,
+  .top-actions-row :deep(.top-action-icon) {
+    width: 38px;
+    height: 38px;
+    border: 0;
+    border-radius: var(--md-sys-shape-corner-full);
+  }
 }
 
 @media (max-width: 599px) and (prefers-reduced-motion: reduce) {

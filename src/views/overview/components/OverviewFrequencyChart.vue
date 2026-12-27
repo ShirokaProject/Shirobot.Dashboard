@@ -55,7 +55,7 @@
         </div>
       </div>
 
-      <div class="chart-layout">
+      <div class="chart-layout" :class="{ 'no-sources': !adapters.length }">
         <FrequencySourceRail
           :adapters="adapters"
           :active-source="activeSource"
@@ -88,7 +88,7 @@
             <span>当前后端接口仅提供近 24 小时统计，请升级宿主以查看历史日期数据。</span>
           </div>
 
-          <template v-else-if="visibleBars.length">
+          <template v-else-if="rangeTotal > 0 || previewMessages.length > 0">
             <FrequencyMessagePreview
               :messages="previewMessages"
               :scope-label="previewScopeLabel"
@@ -98,6 +98,7 @@
               @update:limit="messageLimit = $event"
             />
             <FrequencyLineChart
+              v-if="rangeTotal > 0"
               :bars="visibleBars"
               :range-label="activeRangeLabel"
               :range-total="rangeTotal"
@@ -106,7 +107,12 @@
             />
           </template>
 
-          <PanelEmpty v-else :icon="DataLine" title="暂无消息数据" detail="收到消息后会在这里按小时统计" />
+          <PanelEmpty
+            v-else
+            :icon="ChatDotRound"
+            title="暂未收到任何消息"
+            :detail="isToday && activeRange === '24h' ? '收到消息后，这里会显示消息预览和统计图表' : '可以切换日期或时间范围查看消息'"
+          />
         </div>
       </div>
     </div>
@@ -116,7 +122,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { motion } from 'motion-v'
-import { DataLine } from '@element-plus/icons-vue'
+import { ChatDotRound } from '@element-plus/icons-vue'
 import {
   ApiError,
   getOverviewActivity,
@@ -384,6 +390,9 @@ const activeRangeLabel = computed(() => (
   activeRange.value === '24h' ? '近 24 小时' : activeRange.value === '12h' ? '近 12 小时' : '近 6 小时'
 ))
 const selectedAdapter = computed(() => props.adapters.find(item => item.id === activeSource.value) ?? null)
+watch(selectedAdapter, adapter => {
+  if (!adapter && activeSource.value !== 'all') selectAll()
+})
 const isSelectedOffline = computed(() => Boolean(selectedAdapter.value && !selectedAdapter.value.loaded))
 const selectedGroup = computed(() => {
   if (!activeGroupId.value) return null
@@ -618,6 +627,11 @@ const previewScopeLabel = computed(() => (
   grid-template-columns: 280px minmax(0, 1fr);
   align-items: stretch;
   min-height: 500px;
+}
+
+.chart-layout.no-sources {
+  grid-template-columns: minmax(0, 1fr);
+  min-height: 0;
 }
 
 .chart-pane {

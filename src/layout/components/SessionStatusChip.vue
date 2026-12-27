@@ -1,6 +1,14 @@
 <template>
   <div ref="sessionRoot" class="session-control">
-    <button type="button" class="session-chip" :class="session?.mode ?? 'none'" @click="menuOpen = !menuOpen">
+    <button
+      type="button"
+      class="session-chip"
+      :class="session?.mode ?? 'none'"
+      :title="`${modeLabel} · ${statusLabel}`"
+      aria-haspopup="menu"
+      :aria-expanded="menuOpen"
+      @click="menuOpen = !menuOpen"
+    >
       <span class="status-dot" aria-hidden="true"></span>
       <span class="session-main">
         <strong>{{ modeLabel }}</strong>
@@ -287,6 +295,36 @@ onBeforeUnmount(() => {
 .session-menu button.danger,
 .session-menu button.danger .check {
   color: var(--md-sys-color-error);
+}
+
+@media (min-width: 840px) {
+  .session-chip {
+    max-width: min(42vw, 420px);
+    height: 38px;
+    grid-template-columns: 8px minmax(0, 1fr) 9px;
+    gap: 9px;
+    padding-inline: var(--md-space-4);
+    border: 0;
+  }
+
+  .session-chip::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border: solid var(--app-text-muted);
+    border-width: 0 1.5px 1.5px 0;
+    transform: translate(1px, -2px) rotate(45deg);
+  }
+
+  .session-main {
+    flex-direction: row;
+    align-items: baseline;
+    gap: var(--md-space-2);
+  }
+
+  .session-main small {
+    color: var(--app-text-muted);
+  }
 }
 
 @media (max-width: 599px) {

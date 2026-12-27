@@ -138,6 +138,18 @@
 
                   <div class="row-actions">
                     <button
+                      v-if="plugin.hasUpdate && entry && market.canInstallPlugin(entry)"
+                      type="button"
+                      class="md-button tonal compact row-update-btn"
+                      :disabled="Boolean(market.preparingPluginId.value || market.updatingAll.value || market.installConfirming.value || installed.hostOperation.value)"
+                      :aria-label="`更新 ${plugin.name} 到 v${plugin.latestVersion}`"
+                      :title="`更新到 v${plugin.latestVersion}`"
+                      @click.stop="market.preparePluginInstall(entry)"
+                    >
+                      <MdIcon name="arrow_upward" />
+                      <span>{{ market.preparingPluginId.value === entry.id ? '准备中' : '更新' }}</span>
+                    </button>
+                    <button
                       type="button"
                       class="row-config-btn"
                       :aria-label="`配置 ${plugin.name}`"

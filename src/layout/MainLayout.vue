@@ -152,6 +152,8 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
 }
 
 .md3-app-shell {
+  --app-top-bar-height: 68px;
+
   min-height: 100vh;
   display: flex;
   background: var(--app-bg);
@@ -176,7 +178,7 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
 .md3-content-frame {
   position: relative;
   width: 100%;
-  min-height: calc(100vh - 56px - var(--md-space-1) - var(--md-space-5));
+  min-height: calc(100vh - var(--app-top-bar-height) - var(--md-space-1) - var(--md-space-5));
   overflow: visible;
 }
 
@@ -223,6 +225,10 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
 }
 
 @media (min-width: 600px) and (max-width: 839px) {
+  .md3-app-shell {
+    --app-top-bar-height: 88px;
+  }
+
   .md3-content-area {
     padding-inline: var(--md-space-6);
   }
@@ -230,6 +236,7 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
 
 @media (max-width: 599px) {
   .md3-app-shell {
+    --app-top-bar-height: 64px;
     flex-direction: column;
   }
 

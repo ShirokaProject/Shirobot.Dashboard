@@ -6,8 +6,8 @@
   display: grid;
   width: min(100%, 1520px);
   margin-inline: auto;
-  height: calc(100vh - 56px - var(--md-space-1) - var(--md-space-5));
-  height: calc(100dvh - 56px - var(--md-space-1) - var(--md-space-5));
+  height: calc(100vh - var(--app-top-bar-height) - var(--md-space-1) - var(--md-space-5));
+  height: calc(100dvh - var(--app-top-bar-height) - var(--md-space-1) - var(--md-space-5));
   min-height: 480px;
   grid-template-columns: minmax(264px, 296px) minmax(0, 1fr);
   gap: var(--md-space-4);

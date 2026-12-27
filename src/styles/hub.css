@@ -47,9 +47,15 @@
 }
 
 @media (min-width: 1024px) {
+  /* Keep the centered columns in place as filtered results gain or lose a scrollbar. */
+  :global(html:has(.hub-layout)) {
+    scrollbar-gutter: stable;
+  }
+
   .hub-side-stack {
     position: sticky;
-    top: var(--md-space-1);
+    /* The content area already supplies the top inset. */
+    top: 0;
     align-self: start;
   }
 }
@@ -79,6 +85,15 @@
   gap: var(--md-space-2);
   font: var(--md-sys-typescale-body-small);
   color: var(--app-text-muted);
+}
+
+.side-source-row > :first-child {
+  flex-shrink: 0;
+}
+
+.side-source-row .mono {
+  text-align: right;
+  font-size: 12px;
 }
 
 .side-source-row strong {

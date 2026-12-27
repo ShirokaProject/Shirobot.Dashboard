@@ -46,7 +46,7 @@ test('demo shows all three badges and simulated updates clear them', async () =>
   const refresh = async () => {
     installedPluginSnapshot.value = await request('/api/v1/plugins/list')
     pluginMarketSnapshot.value = (await request('/api/v1/plugin-market/plugins')).plugins
-    adapterMarketSnapshot.value = await request('/api/v1/adapter-market/adapters')
+    adapterMarketSnapshot.value = (await request('/api/v1/adapter-market/adapters')).adapters
     hostUpdateSnapshot.value = await request('/api/v1/system/update')
   }
   const post = (url, body) => request(url, { method: 'POST', body: JSON.stringify(body) })

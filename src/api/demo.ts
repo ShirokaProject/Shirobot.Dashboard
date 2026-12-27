@@ -758,10 +758,13 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
     if (url.searchParams.get('source')) {
       return [{ id: 'community.adapter.kook', name: 'KOOK 适配器', version: '0.3.1', platform: 'kook', description: '演示：社区维护的 KOOK 平台连接适配器。', repository: 'community/ShiroBot.Adapter.Kook', authors: ['Community'], downloadCount: 320, installedVersion: null, health: 'available', asset: { url: 'https://github.com/community/ShiroBot.Adapter.Kook/releases/download/v0.3.1/Kook.zip', name: 'Kook.zip', digest: `sha256:${'7'.repeat(64)}`, size: 142000 } }] as T
     }
-    return clone(demoAdapterMarket.map(entry => ({
-      ...entry,
-      installedVersion: demoAdapterPackages.find(adapter => adapter.id === entry.id)?.version ?? null
-    }))) as T
+    return clone({
+      generatedAt: '2026-07-14T08:00:00Z',
+      adapters: demoAdapterMarket.map(entry => ({
+        ...entry,
+        installedVersion: demoAdapterPackages.find(adapter => adapter.id === entry.id)?.version ?? null
+      }))
+    }) as T
   }
 
   if (method === 'GET' && pathname === '/api/v1/adapter-market/resolve') {

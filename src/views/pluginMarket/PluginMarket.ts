@@ -1,3 +1,4 @@
+import { formatCatalogTime } from '../../features/catalogTime'
 import { compareVersions } from '../../features/plugins/updates'
 import { apiRequest } from '../../api/core/http'
 import { contractAbiRejection, formatContractCompatibility } from '../../features/plugins/formatCompatibility'
@@ -142,7 +143,7 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
 
   const marketplacePlugins = computed(() => market.value?.plugins ?? [])
   const categories = computed(() => pluginCategories(marketplacePlugins.value))
-  const generatedAt = computed(() => market.value?.generatedAt ? formatDate(market.value.generatedAt) : '—')
+  const generatedAt = computed(() => formatCatalogTime(market.value?.generatedAt))
   const installDialogTitle = computed(() => installPreview.value ? `确认安装 ${installPreview.value.plugin.name}` : '确认安装插件')
   const installedCount = computed(() => marketplacePlugins.value.filter(plugin => plugin.installed).length)
   const updatableCount = computed(() => marketplacePlugins.value.filter(plugin =>

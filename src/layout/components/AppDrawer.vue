@@ -161,7 +161,7 @@ function triggerAvatarSpin() {
   height: 100vh;
   flex: 0 0 264px;
   overflow: hidden;
-  padding: var(--md-space-6) var(--md-space-3) var(--md-space-4);
+  padding: 0 var(--md-space-3) var(--md-space-4);
   display: flex;
   flex-direction: column;
   background: var(--app-bg);
@@ -190,14 +190,15 @@ function triggerAvatarSpin() {
 }
 
 .drawer-top {
-  min-height: 56px;
+  /* Align the brand with the actions above the content, including its 4px top inset. */
+  min-height: calc(var(--app-top-bar-height) + var(--md-space-1));
   display: flex;
   flex: 0 0 auto;
   align-items: center;
   gap: var(--md-space-1);
   /* Puts the toggle in the same column as the nav icons below (item inset 8 + icon padding 8); the right side gives
      that room back so the version pill is not clipped */
-  padding: 0 0 var(--md-space-3) var(--md-space-4);
+  padding-left: var(--md-space-4);
   transition:
     gap var(--drawer-motion-duration) var(--drawer-motion-easing),
     padding var(--drawer-motion-duration) var(--drawer-motion-easing);

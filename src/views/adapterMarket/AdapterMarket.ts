@@ -1,5 +1,6 @@
+import { formatCatalogTime } from '../../features/catalogTime'
 import { compareVersions } from '../../features/plugins/updates'
-import { adapterPlatformFilters, formatAdapterDate, matchesAdapterPlatform } from '../../features/adapters/market'
+import { adapterPlatformFilters, matchesAdapterPlatform } from '../../features/adapters/market'
 import { offerRestartForStagedUpdate } from '../../features/hostPower/pendingRestart'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { cancelAdapterUpload, confirmAdapterUpload, getAdapterMarketCatalog, getApiErrorMessage, prepareGithubAdapterInstall, resolveRepositoryAdapter } from '../../api'
@@ -94,7 +95,7 @@ export function useAdapterMarketPage() {
     try {
       const catalog = await getAdapterMarketCatalog(forceRefresh, activeSource.value.url)
       entries.value = catalog.adapters
-      generatedAt.value = formatAdapterDate(catalog.generatedAt)
+      generatedAt.value = formatCatalogTime(catalog.generatedAt)
       sourceRepository.value = catalog.sourceRepository || activeSource.value.url
       if (!platformFilters.value.some(filter => filter.id === activePlatform.value)) activePlatform.value = 'all'
     } catch (cause) {

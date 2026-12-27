@@ -1,1 +1,12 @@
 @import '../../styles/hub.css';
+
+@container (max-width: 560px) {
+  .row-actions .row-update-btn {
+    width: 32px;
+    padding: 0;
+  }
+
+  .row-update-btn span {
+    display: none;
+  }
+}
