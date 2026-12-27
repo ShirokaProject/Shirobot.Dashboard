@@ -73,8 +73,12 @@
 }
 
 .hero-status-chip.success {
-  background: var(--md-sys-color-success-container);
-  color: var(--md-sys-color-on-success-container);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+}
+
+.hero-status-chip.success .hero-status-icon {
+  color: var(--md-sys-color-success);
 }
 
 .hero-status-chip.error {
@@ -375,6 +379,19 @@
   font-weight: 500;
 }
 
+/* Material 3 flat outlined buttons on overview cards (avoid muddy double shadows inside resting cards) */
+.overview-page :deep(.md-button.outlined) {
+  background: transparent;
+  box-shadow: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .overview-page :deep(.md-button.outlined:hover:not(:disabled)) {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+    box-shadow: none;
+  }
+}
+
 .overview-page :deep(.section-head .md-button.text .el-icon) {
   font-size: 14px;
   transition: transform var(--md-sys-motion-duration-short3) var(--app-ease-out);
@@ -413,8 +430,8 @@
 }
 
 .overview-page :deep(.row-avatar.primary) {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .overview-page :deep(.status-pill) {

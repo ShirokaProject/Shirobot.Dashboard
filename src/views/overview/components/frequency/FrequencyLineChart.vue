@@ -5,6 +5,36 @@
     @pointermove="handlePointerMove"
     @pointerleave="clearHover"
   >
+    <div class="chart-readout-bar" aria-live="polite">
+      <AnimatePresence mode="wait">
+        <motion.div
+          v-if="activeHover"
+          key="chart-readout"
+          class="line-readout"
+          :variants="READOUT_VARIANTS"
+          initial="hidden"
+          animate="visible"
+          exit="hidden"
+          role="status"
+        >
+          <span class="readout-item primary">
+            <MdIcon name="trending_up" class="readout-icon" />
+            <strong class="mono">{{ activeHover.ratePerMin }} 条/分钟</strong>
+          </span>
+          <span class="readout-sep" aria-hidden="true">·</span>
+          <span class="readout-item">
+            <MdIcon name="schedule" class="readout-icon" />
+            <span class="mono">{{ activeHover.timeLabel }}</span>
+          </span>
+          <span class="readout-sep" aria-hidden="true">·</span>
+          <span class="readout-item">
+            <MdIcon name="chat_bubble" class="readout-icon" />
+            <span class="mono">时段 {{ activeHover.bucketCount }} 条</span>
+          </span>
+        </motion.div>
+      </AnimatePresence>
+    </div>
+
     <svg
       class="line-chart"
       :viewBox="`0 0 ${VIEW_W} ${VIEW_H}`"
@@ -88,26 +118,6 @@
       />
     </svg>
 
-    <AnimatePresence>
-      <motion.div
-        v-if="activeHover"
-        key="chart-tooltip"
-        class="line-tip"
-        :initial="{ opacity: 0, scale: 0.94 }"
-        :animate="{ opacity: 1, scale: 1 }"
-        :exit="{ opacity: 0, scale: 0.96 }"
-        :transition="SPRING_POPOVER"
-        :style="{
-          left: `${Math.min(90, Math.max(10, (activeHover.x / VIEW_W) * 100))}%`,
-          top: `${Math.max(8, (activeHover.y / VIEW_H) * 100 - 12)}%`
-        }"
-        role="status"
-      >
-        <strong class="mono">{{ activeHover.ratePerMin }} 条/分钟</strong>
-        <span class="mono">{{ activeHover.timeLabel }} · 时段 {{ activeHover.bucketCount }} 条</span>
-      </motion.div>
-    </AnimatePresence>
-
     <div class="x-axis" aria-hidden="true">
       <span
         v-for="tick in xTicks"
@@ -124,8 +134,9 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { AnimatePresence, motion } from 'motion-v'
+import MdIcon from '../../../../components/MdIcon.vue'
 import type { FrequencyBar } from '../OverviewFrequencyChart.vue'
-import { EASE_REVEAL, SPRING_POPOVER } from '../../motionPresets'
+import { EASE_REVEAL, READOUT_VARIANTS } from '../../motionPresets'
 
 const props = defineProps<{
   bars: FrequencyBar[]
@@ -302,6 +313,52 @@ const quietSegments = computed(() => {
   gap: var(--md-space-2);
 }
 
+.chart-readout-bar {
+  min-height: 30px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  padding-left: var(--md-space-2);
+}
+
+.line-readout {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--md-space-2);
+  padding: 4px var(--md-space-3);
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--app-inset);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-small);
+  white-space: nowrap;
+}
+
+.readout-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.readout-item.primary {
+  color: var(--md-sys-color-on-surface);
+}
+
+.readout-item.primary .readout-icon {
+  color: var(--app-accent);
+}
+
+.readout-icon {
+  font-size: 14px;
+  opacity: 0.85;
+}
+
+.readout-sep {
+  color: var(--app-text-muted);
+  opacity: 0.6;
+}
+
 .line-chart {
   width: 100%;
   height: 190px;
@@ -368,27 +425,6 @@ const quietSegments = computed(() => {
 .node-dot:focus-visible {
   outline: 2px solid var(--app-accent);
   outline-offset: 2px;
-}
-
-.line-tip {
-  position: absolute;
-  z-index: 2;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 6px var(--md-space-3);
-  border-radius: var(--md-sys-shape-corner-small);
-  background: var(--md-sys-color-inverse-surface);
-  color: var(--md-sys-color-inverse-on-surface);
-  font: var(--md-sys-typescale-label-small);
-  white-space: nowrap;
-  pointer-events: none;
-  transform: translate(-50%, -100%);
-  box-shadow: var(--md-sys-elevation-popover);
-}
-
-.line-tip strong {
-  font: var(--md-sys-typescale-label-large);
 }
 
 .x-axis {

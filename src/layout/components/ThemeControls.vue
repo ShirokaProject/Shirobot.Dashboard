@@ -1,11 +1,12 @@
 <template>
-  <div ref="controlsRoot" class="top-actions">
+  <div ref="controlsRoot" class="top-actions" :class="{ 'in-drawer': placement === 'bottom-left', 'with-label': showLabel }">
     <div class="expand-control">
       <button
         type="button"
         class="top-action-icon appearance-action"
-        :class="[activeColor, activeMode]"
+        :class="[activeColor, activeMode, { 'has-label': showLabel }]"
         aria-label="切换外观"
+        title="切换外观"
         :aria-expanded="appearancePanelOpen"
         aria-controls="dashboard-appearance-panel"
         @click="toggleAppearancePanel"
@@ -17,11 +18,21 @@
           <circle cx="14.2" cy="7.6" r="1.2" />
           <circle cx="16.4" cy="10.8" r="1.2" />
         </svg>
+        <span v-if="showLabel" class="appearance-trigger-label">外观</span>
       </button>
 
       <Transition name="expand-panel-fade">
-        <div v-if="appearancePanelOpen" id="dashboard-appearance-panel" class="expand-panel appearance-panel" @mouseleave="restoreAppearance">
-          <section class="appearance-mode-mobile">
+        <div
+          v-if="appearancePanelOpen"
+          id="dashboard-appearance-panel"
+          class="expand-panel appearance-panel"
+          :class="{ 'is-bottom-left': placement === 'bottom-left' }"
+          @mouseleave="restoreAppearance"
+        >
+          <section class="appearance-mode-section">
+            <div class="appearance-section-head">
+              <span>外观模式</span>
+            </div>
             <ThemeModeSwitch :collapsed="false" />
           </section>
           <section v-if="themes.length > 1" class="appearance-section">
@@ -64,6 +75,14 @@ import {
   commitColorTheme,
   type ColorThemeKey
 } from '../../theme'
+
+withDefaults(defineProps<{
+  placement?: 'top-right' | 'bottom-left'
+  showLabel?: boolean
+}>(), {
+  placement: 'top-right',
+  showLabel: false
+})
 
 const themes = colorThemes
 const activeMode = activeColorMode
@@ -117,8 +136,14 @@ onBeforeUnmount(() => {
   gap: var(--md-space-3);
 }
 
-.appearance-mode-mobile {
-  display: none;
+.appearance-mode-section {
+  display: grid;
+  gap: var(--md-space-2);
+  padding: var(--md-space-2) var(--md-space-3) 0;
+}
+
+.appearance-mode-section :deep(.mode-switch) {
+  width: 100%;
 }
 
 .expand-control {
@@ -157,6 +182,39 @@ onBeforeUnmount(() => {
 }
 
 
+.top-action-icon.has-label {
+  width: 100%;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: var(--md-space-3);
+  padding: 0 var(--md-space-4);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  font: var(--md-sys-typescale-label-large);
+  font-weight: 500;
+}
+
+.appearance-trigger-label {
+  color: var(--md-sys-color-on-surface-variant);
+  white-space: nowrap;
+}
+
+.top-actions.in-drawer {
+  width: 100%;
+}
+
+.top-actions.in-drawer .expand-control {
+  width: 100%;
+}
+
+.top-actions.in-drawer:not(.with-label) .top-action-icon {
+  margin-inline: auto;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+}
+
 .expand-panel {
   position: absolute;
   z-index: 20;
@@ -171,6 +229,15 @@ onBeforeUnmount(() => {
   background: var(--app-card);
   box-shadow: var(--md-sys-elevation-popover);
   transform-origin: top right;
+}
+
+.expand-panel.is-bottom-left {
+  top: auto;
+  right: auto;
+  bottom: calc(100% + var(--md-space-2));
+  left: 0;
+  z-index: 60;
+  transform-origin: bottom left;
 }
 
 .expand-panel-fade-enter-active,
@@ -300,10 +367,6 @@ onBeforeUnmount(() => {
     width: auto;
     max-height: calc(100dvh - 152px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
     overflow-y: auto;
-  }
-
-  .appearance-mode-mobile {
-    display: block;
   }
 
   .theme-grid {

@@ -1,46 +1,85 @@
 <template>
   <div class="config-page">
-    <nav v-indicator class="page-nav panel" aria-label="配置分类">
-      <p v-if="groups.length" class="nav-section-label">主程序配置</p>
-      <button
-        v-for="group in groups"
-        :key="group.key"
-        type="button"
-        class="nav-pill"
-        :class="{ selected: activeGroup === group.key }"
-        :aria-current="activeGroup === group.key ? 'true' : undefined"
-        @click="activeGroup = group.key"
-      >
-        <MdIcon :name="group.icon" />
-        <span>{{ group.label }}</span>
-        <small class="mono">{{ group.fields.length }}</small>
-      </button>
+    <nav class="page-nav panel" aria-label="配置分类">
+      <LayoutGroup id="config-nav-tabs">
+        <div class="nav-sections">
+          <div v-if="groups.length" class="nav-section">
+            <p class="nav-section-label">主程序配置</p>
+            <div class="nav-list">
+              <button
+                v-for="group in groups"
+                :key="group.key"
+                type="button"
+                class="nav-pill"
+                :class="{ selected: isGroupSelected(group.key) }"
+                :aria-current="isGroupSelected(group.key) ? 'true' : undefined"
+                @click="activeGroup = group.key"
+              >
+                <motion.span
+                  v-if="isGroupSelected(group.key)"
+                  layout-id="config-nav-thumb"
+                  class="nav-pill-thumb"
+                  :transition="SPRING_PILL"
+                  aria-hidden="true"
+                />
+                <span class="nav-pill-inner">
+                  <MdIcon :name="group.icon" />
+                  <span class="nav-pill-label">{{ group.label }}</span>
+                  <small class="mono">{{ group.fields.length }}</small>
+                </span>
+              </button>
+            </div>
+          </div>
 
-      <div v-if="groups.length" class="nav-divider" aria-hidden="true" />
-      <p class="nav-section-label">面板与维护</p>
+          <div v-if="groups.length" class="nav-divider" aria-hidden="true" />
 
-      <button
-        type="button"
-        class="nav-pill"
-        :class="{ selected: isAppearance }"
-        :aria-current="isAppearance ? 'true' : undefined"
-        @click="activeGroup = APPEARANCE_GROUP_KEY"
-      >
-        <MdIcon name="settings" />
-        <span>面板设置</span>
-        <small>本地</small>
-      </button>
-      <button
-        type="button"
-        class="nav-pill"
-        :class="{ selected: isDataMigration }"
-        :aria-current="isDataMigration ? 'true' : undefined"
-        @click="activeGroup = DATA_MIGRATION_GROUP_KEY"
-      >
-        <MdIcon name="deployed_code" />
-        <span>数据迁移</span>
-        <small>迁出/入</small>
-      </button>
+          <div class="nav-section">
+            <p class="nav-section-label">面板与维护</p>
+            <div class="nav-list">
+              <button
+                type="button"
+                class="nav-pill"
+                :class="{ selected: isAppearance }"
+                :aria-current="isAppearance ? 'true' : undefined"
+                @click="activeGroup = APPEARANCE_GROUP_KEY"
+              >
+                <motion.span
+                  v-if="isAppearance"
+                  layout-id="config-nav-thumb"
+                  class="nav-pill-thumb"
+                  :transition="SPRING_PILL"
+                  aria-hidden="true"
+                />
+                <span class="nav-pill-inner">
+                  <MdIcon name="settings" />
+                  <span class="nav-pill-label">面板设置</span>
+                  <small>本地</small>
+                </span>
+              </button>
+              <button
+                type="button"
+                class="nav-pill"
+                :class="{ selected: isDataMigration }"
+                :aria-current="isDataMigration ? 'true' : undefined"
+                @click="activeGroup = DATA_MIGRATION_GROUP_KEY"
+              >
+                <motion.span
+                  v-if="isDataMigration"
+                  layout-id="config-nav-thumb"
+                  class="nav-pill-thumb"
+                  :transition="SPRING_PILL"
+                  aria-hidden="true"
+                />
+                <span class="nav-pill-inner">
+                  <MdIcon name="deployed_code" />
+                  <span class="nav-pill-label">数据迁移</span>
+                  <small>迁出/入</small>
+                </span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </LayoutGroup>
       <p class="nav-foot">
         主程序配置保存后写入宿主配置文件；面板设置仅保存在当前浏览器。
         <a :href="DOCS_URL" target="_blank" rel="noreferrer">查看文档<MdIcon name="open_in_new" /></a>
@@ -75,55 +114,64 @@
         </template>
       </header>
 
-      <div v-swap="activeGroup" class="page-body">
-        <AppearancePanel v-if="isAppearance" />
-        <DataMigrationPanel v-else-if="isDataMigration" ref="migrationPanel" />
-        <template v-else>
-          <div v-if="loadError" class="notice">
-            <MdIcon name="error" class="notice-icon error" />
-            <div>
-              <strong>没有读到主程序配置</strong>
-              <span>{{ loadError }}</span>
+      <div class="page-body">
+        <motion.div
+          :key="bodySwapKey"
+          class="page-body-inner"
+          :initial="{ opacity: 0, y: 4 }"
+          :animate="{ opacity: 1, y: 0 }"
+          :transition="EASE_SWAP"
+        >
+          <AppearancePanel v-if="isAppearance" />
+          <DataMigrationPanel v-else-if="isDataMigration" ref="migrationPanel" />
+          <template v-else>
+            <div v-if="loadError" class="notice">
+              <MdIcon name="error" class="notice-icon error" />
+              <div>
+                <strong>没有读到主程序配置</strong>
+                <span>{{ loadError }}</span>
+              </div>
+              <button type="button" class="md-button text compact" @click="loadConfig"><MdIcon name="refresh" />重试</button>
             </div>
-            <button type="button" class="md-button text compact" @click="loadConfig"><MdIcon name="refresh" />重试</button>
-          </div>
-          <div v-if="loadWarning" class="notice">
-            <MdIcon name="error" class="notice-icon" />
-            <div>
-              <strong>配置包含空值</strong>
-              <span>{{ loadWarning }}</span>
+            <div v-if="loadWarning" class="notice">
+              <MdIcon name="error" class="notice-icon" />
+              <div>
+                <strong>配置包含空值</strong>
+                <span>{{ loadWarning }}</span>
+              </div>
             </div>
-          </div>
-          <div v-if="activeGroup === 'notifications' && !loading && !loadError" class="notice">
-            <MdIcon name="send" class="notice-icon" />
-            <div>
-              <strong>发送测试通知</strong>
-              <span>先打开并保存「推送 Owner 通知」，再给所有 Owner 私聊发一条测试消息；测试不受各类通知开关影响。</span>
+            <div v-if="activeGroup === 'notifications' && !loading && !loadError" class="notice">
+              <MdIcon name="send" class="notice-icon" />
+              <div>
+                <strong>发送测试通知</strong>
+                <span>先打开并保存「推送 Owner 通知」，再给所有 Owner 私聊发一条测试消息；测试不受各类通知开关影响。</span>
+              </div>
+              <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
+                <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
+              </button>
             </div>
-            <button type="button" class="md-button tonal compact" :disabled="testing" @click="sendTest">
-              <MdIcon name="send" />{{ testing ? '发送中…' : '发送测试' }}
-            </button>
-          </div>
-          <p v-if="loading" class="page-note">正在读取配置…</p>
-          <div v-else-if="currentGroup" class="group-card">
-            <ConfigFieldRow
-              v-for="field in currentGroup.fields"
-              :key="field.path"
-              :field="field"
-              :id-prefix="field.path"
-              :model-value="fieldValue(field.path) as PluginConfigValue | undefined"
-              @update:model-value="setFieldValue(field.path, $event)"
-            />
-          </div>
-          <p v-else class="page-note">后端没有提供可编辑的配置字段。</p>
-        </template>
+            <p v-if="loading" class="page-note">正在读取配置…</p>
+            <div v-else-if="currentGroup" class="group-card">
+              <ConfigFieldRow
+                v-for="field in currentGroup.fields"
+                :key="field.path"
+                :field="field"
+                :id-prefix="field.path"
+                :model-value="fieldValue(field.path) as PluginConfigValue | undefined"
+                @update:model-value="setFieldValue(field.path, $event)"
+              />
+            </div>
+            <p v-else class="page-note">后端没有提供可编辑的配置字段。</p>
+          </template>
+        </motion.div>
       </div>
     </section>
   </div>
 </template>
 
 <script setup lang="ts">
-import { vIndicator, vSwap } from '../../features/motion'
+import { LayoutGroup, motion } from 'motion-v'
+import { EASE_SWAP, SPRING_PILL } from '../../features/motionPresets'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MdIcon from '../../components/MdIcon.vue'
@@ -155,6 +203,10 @@ const {
 
 const isAppearance = computed(() => activeGroup.value === APPEARANCE_GROUP_KEY)
 const isDataMigration = computed(() => activeGroup.value === DATA_MIGRATION_GROUP_KEY)
+const bodySwapKey = computed(() => activeGroup.value || (loading.value ? 'loading' : 'empty'))
+function isGroupSelected(key: string) {
+  return !isAppearance.value && !isDataMigration.value && activeGroup.value === key
+}
 const route = useRoute()
 watch(() => route.query.group, group => {
   if (group === APPEARANCE_GROUP_KEY || group === DATA_MIGRATION_GROUP_KEY) activeGroup.value = group

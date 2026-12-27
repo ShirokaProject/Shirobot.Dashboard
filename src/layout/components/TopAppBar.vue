@@ -19,7 +19,7 @@
       <button v-else type="button" class="logout-button" aria-label="退出登录" title="退出登录" @click="logout">
         <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M10 4H6.5A2.5 2.5 0 0 0 4 6.5v11A2.5 2.5 0 0 0 6.5 20H10M15 8l4 4-4 4M19 12H9" /></svg>
       </button>
-      <ThemeControls />
+      <ThemeControls class="top-bar-theme" />
     </div>
   </header>
 </template>
@@ -249,30 +249,22 @@ function logout() {
     padding-block: var(--md-space-4) var(--md-space-3);
   }
 
+  .top-bar-theme {
+    display: none;
+  }
+
   .top-actions-row {
     height: 40px;
     gap: 0;
-    padding-right: 2px;
+    padding: 0 2px;
     border: 1px solid var(--app-card-outline);
     border-radius: var(--md-sys-shape-corner-full);
     background: var(--app-card);
   }
 
-  .top-actions-row .top-actions {
-    gap: 3px;
-  }
-
-  .top-actions-row .top-actions::before {
-    content: '';
-    width: 1px;
-    height: 18px;
-    background: var(--app-card-outline);
-  }
-
-  .top-actions-row .logout-button,
-  .top-actions-row :deep(.top-action-icon) {
-    width: 38px;
-    height: 38px;
+  .top-actions-row .logout-button {
+    width: 36px;
+    height: 36px;
     border: 0;
     border-radius: var(--md-sys-shape-corner-full);
   }

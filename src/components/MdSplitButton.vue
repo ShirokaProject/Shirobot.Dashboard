@@ -269,11 +269,11 @@ onBeforeUnmount(() => {
   }
 }
 
-/* Variant: outlined */
+/* Variant: outlined — authentic flat M3 outlined split button */
 .md-split-btn.outlined .split-leading,
 .md-split-btn.outlined .split-trailing {
   border: 1px solid var(--md-sys-color-outline-variant);
-  background: var(--app-card);
+  background: transparent;
   color: var(--md-sys-color-on-surface);
 }
 
@@ -281,12 +281,12 @@ onBeforeUnmount(() => {
   .md-split-btn.outlined .split-leading:hover:not(:disabled),
   .md-split-btn.outlined .split-trailing:hover:not(:disabled) {
     border-color: var(--md-sys-color-outline);
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), var(--app-card));
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
   }
 }
 
 .md-split-btn.outlined.open .split-trailing {
-  border-color: var(--md-sys-color-outline);
+  border-color: transparent;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
 }

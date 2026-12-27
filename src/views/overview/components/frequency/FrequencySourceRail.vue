@@ -1,31 +1,30 @@
 <template>
-  <LayoutGroup id="overview-source-rail">
-    <nav v-if="adapters.length" class="source-rail" aria-label="按适配器或群组筛选">
-      <button
-        type="button"
-        class="source-btn source-all-btn"
-        :class="{ selected: activeSource === 'all' }"
-        @click="emit('select-all')"
-      >
-        <motion.span
-          v-if="activeSource === 'all'"
-          layout-id="source-active-pill"
-          class="source-active-bg"
-          :transition="SPRING_PILL"
-          aria-hidden="true"
-        />
-        <span class="source-btn-inner">
-          <MdIcon name="deployed_code" class="source-icon" />
-          <span class="source-label">全部实例</span>
-          <span class="source-count mono">{{ allRangeTotal }}</span>
-        </span>
-      </button>
+  <nav v-if="adapters.length" class="source-rail" aria-label="按适配器或群组筛选">
+    <button
+      type="button"
+      class="source-btn source-all-btn"
+      :class="{ selected: activeSource === 'all' }"
+      @click="emit('select-all')"
+    >
+      <motion.span
+        class="source-active-bg"
+        :variants="PILL_FADE_VARIANTS"
+        :initial="false"
+        :animate="activeSource === 'all' ? 'selected' : 'idle'"
+        aria-hidden="true"
+      />
+      <span class="source-btn-inner">
+        <MdIcon name="deployed_code" class="source-icon" />
+        <span class="source-label">全部实例</span>
+        <span class="source-count mono">{{ allRangeTotal }}</span>
+      </span>
+    </button>
 
       <div class="rail-divider" aria-hidden="true"></div>
 
       <div class="source-tree">
         <div v-for="adapter in adapters" :key="adapter.id" class="source-group">
-          <div class="source-row" :class="{ offline: !adapter.loaded }">
+          <div class="source-row" :class="{ offline: !adapter.loaded, 'no-trailing': hasChildren(adapter.id) }">
             <button
               v-if="hasChildren(adapter.id)"
               type="button"
@@ -36,8 +35,9 @@
             >
               <motion.span
                 class="source-chevron-wrap"
+                :initial="false"
                 :animate="{ rotate: isExpanded(adapter.id) ? 0 : -90 }"
-                :transition="SPRING_FOLD"
+                :transition="FOLD_CHEVRON_TRANSITION"
               >
                 <MdIcon name="expand_more" class="source-chevron" />
               </motion.span>
@@ -51,10 +51,10 @@
               @click="emit('select-adapter', adapter.id)"
             >
               <motion.span
-                v-if="activeSource === adapter.id && !activeGroupId"
-                layout-id="source-active-pill"
                 class="source-active-bg"
-                :transition="SPRING_PILL"
+                :variants="PILL_FADE_VARIANTS"
+                :initial="false"
+                :animate="activeSource === adapter.id && !activeGroupId ? 'selected' : 'idle'"
                 aria-hidden="true"
               />
               <span class="source-btn-inner">
@@ -66,6 +66,7 @@
             </button>
 
             <button
+              v-if="!hasChildren(adapter.id)"
               type="button"
               class="rail-toggle-btn"
               :class="adapter.loaded ? 'danger' : 'accent'"
@@ -78,18 +79,18 @@
             </button>
           </div>
 
-          <AnimatePresence :initial="false">
-            <motion.div
-              v-if="hasChildren(adapter.id) && isExpanded(adapter.id)"
-              :key="`branch-${adapter.id}`"
-              class="branch-collapse"
-              :initial="{ height: 0, opacity: 0 }"
-              :animate="{ height: 'auto', opacity: 1 }"
-              :exit="{ height: 0, opacity: 0 }"
-              :transition="SPRING_FOLD"
-            >
-              <div class="group-branch">
-                <div class="rail-instance" :class="{ offline: !adapter.loaded }">
+          <motion.div
+            v-if="hasChildren(adapter.id)"
+            class="branch-collapse"
+            :inert="!isExpanded(adapter.id) || undefined"
+            :aria-hidden="!isExpanded(adapter.id) || undefined"
+            :initial="false"
+            :variants="FOLD_VARIANTS"
+            :animate="isExpanded(adapter.id) ? 'open' : 'collapsed'"
+          >
+            <div class="group-branch">
+              <div class="rail-instance" :class="{ offline: !adapter.loaded }">
+                <span class="instance-avatar-wrap" aria-hidden="true">
                   <img
                     v-if="showImage(accountFor(adapter.id)?.avatar)"
                     :src="accountFor(adapter.id)!.avatar!"
@@ -100,70 +101,81 @@
                   <span
                     v-else-if="accountFor(adapter.id)"
                     class="instance-avatar instance-avatar-fallback"
-                    aria-hidden="true"
                   >
                     {{ initialOf(accountFor(adapter.id)?.name || adapter.name) }}
                   </span>
-                  <span v-else class="status-dot" :class="adapterTone(adapter)" aria-hidden="true"></span>
-                  <div class="rail-instance-text">
-                    <strong>{{ accountFor(adapter.id)?.name || adapter.name }}</strong>
-                    <span>{{ accountFor(adapter.id)?.tag || adapterStatusLabel(adapter) }}</span>
-                  </div>
-                  <span class="instance-state" :class="adapterTone(adapter)">
-                    <span class="status-dot" :class="adapterTone(adapter)" aria-hidden="true"></span>
-                    <span>{{ adapterStatusLabel(adapter) }}</span>
-                  </span>
-                </div>
-
-                <div v-if="groupsFor(adapter.id).length" class="group-list">
-                  <button
-                    v-for="group in groupsFor(adapter.id)"
-                    :key="group.id"
-                    type="button"
-                    class="group-btn"
-                    :class="{ selected: activeSource === adapter.id && activeGroupId === group.id, offline: !adapter.loaded }"
-                    @click="emit('select-group', adapter.id, group.id)"
+                  <span
+                    v-else
+                    class="instance-avatar instance-avatar-icon"
                   >
-                    <motion.span
-                      v-if="activeSource === adapter.id && activeGroupId === group.id"
-                      layout-id="source-active-pill"
-                      class="source-active-bg"
-                      :transition="SPRING_PILL"
-                      aria-hidden="true"
-                    />
-                    <span class="source-btn-inner">
-                      <img
-                        v-if="showImage(group.avatar)"
-                        :src="group.avatar!"
-                        :alt="group.name"
-                        class="group-avatar"
-                        @error="markFailed(group.avatar!)"
-                      />
-                      <span v-else class="group-avatar group-avatar-fallback" aria-hidden="true">
-                        <MdIcon v-if="group.type === 'direct'" name="person" class="group-avatar-icon" />
-                        <template v-else>{{ initialOf(group.name) }}</template>
-                      </span>
-                      <span class="source-label">{{ group.name }}</span>
-                      <span class="source-count mono">{{ groupTotalFor(adapter.id, group) }}</span>
-                    </span>
-                  </button>
+                    <MdIcon :name="platformIcon(adapter.platform)" />
+                  </span>
+                  <span class="instance-status-dot" :class="adapterTone(adapter)"></span>
+                </span>
+                <div class="rail-instance-text">
+                  <strong>{{ accountFor(adapter.id)?.name || adapter.name }}</strong>
+                  <span>{{ adapterStatusLabel(adapter) }} · {{ accountFor(adapter.id)?.tag || adapter.platform || adapter.id }}</span>
                 </div>
+                <button
+                  type="button"
+                  class="rail-toggle-btn"
+                  :class="adapter.loaded ? 'danger' : 'accent'"
+                  :disabled="busyId === adapter.id"
+                  :aria-busy="busyId === adapter.id"
+                  :title="adapter.loaded ? `停止实例 ${accountFor(adapter.id)?.name || adapter.name}` : `启动实例 ${accountFor(adapter.id)?.name || adapter.name}`"
+                  @click.stop="emit('toggle-adapter', adapter)"
+                >
+                  {{ adapter.loaded ? '停止' : '启动' }}
+                </button>
               </div>
-            </motion.div>
-          </AnimatePresence>
+
+              <div v-if="groupsFor(adapter.id).length" class="group-list">
+                <button
+                  v-for="group in groupsFor(adapter.id)"
+                  :key="group.id"
+                  type="button"
+                  class="group-btn"
+                  :class="{ selected: activeSource === adapter.id && activeGroupId === group.id, offline: !adapter.loaded }"
+                  @click="emit('select-group', adapter.id, group.id)"
+                >
+                  <motion.span
+                    class="source-active-bg"
+                    :variants="PILL_FADE_VARIANTS"
+                    :initial="false"
+                    :animate="activeSource === adapter.id && activeGroupId === group.id ? 'selected' : 'idle'"
+                    aria-hidden="true"
+                  />
+                  <span class="source-btn-inner">
+                    <img
+                      v-if="showImage(group.avatar)"
+                      :src="group.avatar!"
+                      :alt="group.name"
+                      class="group-avatar"
+                      @error="markFailed(group.avatar!)"
+                    />
+                    <span v-else class="group-avatar group-avatar-fallback" aria-hidden="true">
+                      <MdIcon v-if="group.type === 'direct'" name="person" class="group-avatar-icon" />
+                      <template v-else>{{ initialOf(group.name) }}</template>
+                    </span>
+                    <span class="source-label">{{ group.name }}</span>
+                    <span class="source-count mono">{{ groupTotalFor(adapter.id, group) }}</span>
+                  </span>
+                </button>
+              </div>
+            </div>
+          </motion.div>
         </div>
       </div>
     </nav>
-  </LayoutGroup>
 </template>
 
 <script setup lang="ts">
 import { reactive } from 'vue'
-import { AnimatePresence, LayoutGroup, motion } from 'motion-v'
+import { motion } from 'motion-v'
 import type { AdapterStatus } from '../../../../api'
 import MdIcon from '../../../../components/MdIcon.vue'
 import { adapterStatusLabel, adapterTone } from '../../Overview'
-import { SPRING_FOLD, SPRING_PILL } from '../../motionPresets'
+import { FOLD_CHEVRON_TRANSITION, FOLD_VARIANTS, PILL_FADE_VARIANTS } from '../../motionPresets'
 
 export interface RailAccountItem {
   name: string
@@ -274,25 +286,33 @@ function platformIcon(platform: string) {
 
 .source-row {
   display: grid;
-  grid-template-columns: 22px minmax(0, 1fr) auto;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--md-space-1);
+  gap: 6px;
+}
+
+.source-row.no-trailing {
+  grid-template-columns: 24px minmax(0, 1fr);
 }
 
 .source-row.offline .source-btn,
-.rail-instance.offline,
 .group-btn.offline {
   opacity: 0.62;
 }
 
+.rail-instance.offline .instance-avatar,
+.rail-instance.offline .rail-instance-text {
+  opacity: 0.72;
+}
+
 .source-chevron-btn {
-  width: 22px;
-  height: 26px;
+  width: 24px;
+  height: 28px;
   display: grid;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: var(--md-sys-shape-corner-small);
+  border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
   color: var(--app-text-muted);
   cursor: pointer;
@@ -318,30 +338,47 @@ function platformIcon(platform: string) {
 }
 
 .source-chevron-spacer {
-  width: 22px;
+  width: 24px;
 }
 
 .source-btn,
 .group-btn {
   position: relative;
+  isolation: isolate;
   min-width: 0;
   display: flex;
   align-items: center;
   border: 0;
-  border-radius: var(--md-sys-shape-corner-small);
+  border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
-  font: var(--md-sys-typescale-body-small);
+  font: var(--md-sys-typescale-label-large);
+  font-size: 13px;
+  font-weight: 500;
   text-align: left;
   transition:
-    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    color var(--md-sys-motion-duration-short3) var(--app-ease-out),
+    transform var(--app-motion-press) var(--app-ease-out);
+}
+
+/* M3 state layer kept lighter on hover (0.5 * 8% = 4%) so hovering never mimics the solid selected pill */
+.source-btn::before,
+.group-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short2) var(--app-ease-out);
 }
 
 .source-btn {
-  height: 36px;
-  padding: 0 var(--md-space-2);
+  min-height: 40px;
+  padding: 0 var(--md-space-3);
 }
 
 .source-all-btn {
@@ -349,16 +386,43 @@ function platformIcon(platform: string) {
 }
 
 .group-btn {
-  height: 34px;
-  padding: 0 var(--md-space-2);
+  min-height: 36px;
+  padding: 0 var(--md-space-2) 0 var(--md-space-2);
+  font: var(--md-sys-typescale-body-small);
+  font-weight: 500;
 }
 
 @media (hover: hover) and (pointer: fine) {
+  .source-btn:hover::before,
+  .group-btn:hover::before {
+    opacity: 0.5;
+  }
+
   .source-btn:not(.selected):hover,
   .group-btn:not(.selected):hover {
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
     color: var(--md-sys-color-on-surface);
   }
+}
+
+.source-btn:focus-visible,
+.group-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}
+
+.source-btn:focus-visible::before,
+.group-btn:focus-visible::before {
+  opacity: 0.7;
+}
+
+.source-btn:active,
+.group-btn:active {
+  transform: scale(0.985);
+}
+
+.source-btn:active::before,
+.group-btn:active::before {
+  opacity: 1;
 }
 
 .source-btn.selected,
@@ -370,14 +434,16 @@ function platformIcon(platform: string) {
 .source-active-bg {
   position: absolute;
   inset: 0;
-  border-radius: var(--md-sys-shape-corner-small);
+  z-index: 0;
+  border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-secondary-container);
+  transform-origin: center;
   pointer-events: none;
 }
 
 .source-btn-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   min-width: 0;
   flex: 1;
   display: flex;
@@ -386,8 +452,8 @@ function platformIcon(platform: string) {
 }
 
 .source-icon {
-  font-size: 16px;
-  opacity: 0.85;
+  font-size: 18px;
+  opacity: 0.88;
 }
 
 .source-label {
@@ -399,13 +465,17 @@ function platformIcon(platform: string) {
 }
 
 .source-count {
+  flex: 0 0 auto;
+  min-width: 22px;
+  text-align: right;
   color: inherit;
   opacity: 0.72;
   font-size: 11px;
+  font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 
-/* Collapsible branch container animated by motion-v */
+/* Collapsible branch container animated by motion-v FOLD_VARIANTS */
 .branch-collapse {
   overflow: hidden;
 }
@@ -414,37 +484,71 @@ function platformIcon(platform: string) {
   display: flex;
   flex-direction: column;
   gap: var(--md-space-1);
-  margin: var(--md-space-1) 0 var(--md-space-2) 11px;
+  margin: var(--md-space-1) 0 var(--md-space-2) 12px;
   padding-left: var(--md-space-3);
   border-left: 1px solid var(--app-card-outline);
 }
 
 .rail-instance {
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
-  gap: var(--md-space-2);
-  padding: 6px var(--md-space-2);
-  border: 1px solid var(--app-card-outline);
-  border-radius: var(--md-sys-shape-corner-small);
+  gap: 10px;
+  padding: 10px var(--md-space-3);
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-large);
   background: var(--app-card);
+  box-shadow: none;
+}
+
+.instance-avatar-wrap {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
 }
 
 .instance-avatar {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  display: block;
   border-radius: var(--md-sys-shape-corner-full);
   object-fit: cover;
 }
 
-.instance-avatar-fallback {
+.instance-status-dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--app-card);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-outline);
+}
+
+.instance-status-dot.success {
+  background: var(--md-sys-color-success);
+}
+
+.instance-status-dot.error {
+  background: var(--md-sys-color-error);
+}
+
+.instance-avatar-fallback,
+.instance-avatar-icon {
   display: inline-grid;
   place-items: center;
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-  font: var(--md-sys-typescale-label-small);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
   font-weight: 600;
   user-select: none;
+}
+
+.instance-avatar-icon .md-icon {
+  font-size: 17px;
 }
 
 .rail-instance-text {
@@ -452,13 +556,15 @@ function platformIcon(platform: string) {
   flex: 1;
   display: flex;
   flex-direction: column;
-  line-height: 1.25;
+  gap: 1px;
+  line-height: 1.3;
 }
 
 .rail-instance-text strong {
   overflow: hidden;
   color: var(--md-sys-color-on-surface);
-  font: var(--md-sys-typescale-label-medium);
+  font: var(--md-sys-typescale-title-small);
+  font-size: 13px;
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -467,22 +573,25 @@ function platformIcon(platform: string) {
 .rail-instance-text span {
   overflow: hidden;
   color: var(--app-text-muted);
-  font-size: 11px;
+  font: var(--md-sys-typescale-body-small);
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .instance-state {
   flex: 0 0 auto;
+  height: 22px;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 2px var(--md-space-2);
+  padding: 0 9px;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--app-inset);
-  color: var(--app-text-muted);
+  background: var(--md-sys-color-surface-container-highest);
+  color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-label-small);
   font-size: 11px;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -502,21 +611,24 @@ function platformIcon(platform: string) {
 }
 
 .group-list {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-/* Arc UI quiet secondary action button for adapter start/stop */
+/* Material 3 flat outlined action button for adapter start/stop */
 .rail-toggle-btn {
-  height: 26px;
-  padding: 0 10px;
+  height: 28px;
+  padding: 0 12px;
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--app-card);
+  background: transparent;
+  box-shadow: none;
   color: var(--md-sys-color-on-surface-variant);
   font: var(--md-sys-typescale-label-small);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 500;
   cursor: pointer;
   white-space: nowrap;
@@ -553,8 +665,8 @@ function platformIcon(platform: string) {
 }
 
 .group-avatar {
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   flex: 0 0 auto;
   border-radius: var(--md-sys-shape-corner-full);
   object-fit: cover;

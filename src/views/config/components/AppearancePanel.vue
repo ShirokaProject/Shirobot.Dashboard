@@ -31,21 +31,32 @@
         <h3>明暗模式</h3>
         <p>切换浅色、深色，或自动跟随系统外观设置。</p>
       </header>
-      <div class="mode-group" role="radiogroup" aria-label="明暗模式">
-        <button
-          v-for="mode in colorModes"
-          :key="mode.key"
-          type="button"
-          role="radio"
-          class="mode-segment"
-          :class="{ selected: activeColorMode === mode.key }"
-          :aria-checked="activeColorMode === mode.key"
-          @click="commitColorMode(mode.key)"
-        >
-          <MdIcon v-if="activeColorMode === mode.key" name="check" class="segment-check" />
-          <span>{{ mode.label }}</span>
-        </button>
-      </div>
+      <LayoutGroup id="appearance-color-mode">
+        <div class="mode-group" role="radiogroup" aria-label="明暗模式">
+          <button
+            v-for="mode in colorModes"
+            :key="mode.key"
+            type="button"
+            role="radio"
+            class="mode-segment"
+            :class="{ selected: activeColorMode === mode.key }"
+            :aria-checked="activeColorMode === mode.key"
+            @click="commitColorMode(mode.key)"
+          >
+            <motion.span
+              v-if="activeColorMode === mode.key"
+              layout-id="appearance-mode-thumb"
+              class="mode-segment-thumb"
+              :transition="SPRING_PILL"
+              aria-hidden="true"
+            />
+            <span class="mode-segment-inner">
+              <MdIcon v-if="activeColorMode === mode.key" name="check" class="segment-check" />
+              <span>{{ mode.label }}</span>
+            </span>
+          </button>
+        </div>
+      </LayoutGroup>
     </section>
 
     <section class="setting-block">
@@ -124,7 +135,9 @@
 </template>
 
 <script setup lang="ts">
+import { LayoutGroup, motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
+import { SPRING_PILL } from '../../../features/motionPresets'
 import { DEMO_ENABLED } from '../../../auth/session'
 import { dashboardPrefs, setAllowDemoHash, setAllowMultiBackend } from '../../../features/dashboardPrefs'
 import {
@@ -279,52 +292,68 @@ import {
   font-size: 20px;
 }
 
-/* M3 Expressive connected button group */
+/* Recessed segmented tray with a single motion-v gliding thumb */
 .mode-group {
   display: inline-flex;
   align-self: flex-start;
+  padding: 3px;
   gap: 2px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-surface-container-high);
 }
 
 .mode-segment {
-  height: 36px;
+  position: relative;
+  height: 32px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: var(--md-space-1);
-  padding: 0 var(--md-space-5);
+  padding: 0 var(--md-space-4);
   border: 0;
-  border-radius: var(--corner-seam);
-  background: var(--app-toggle);
-  color: var(--app-on-toggle);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
   font: var(--md-sys-typescale-label-large);
   transition:
-    background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    border-radius var(--md-sys-motion-duration-medium1) var(--md-sys-motion-easing-emphasized),
+    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
     transform var(--app-motion-press) var(--app-ease-out);
 }
 
-.mode-segment:first-child {
-  border-top-left-radius: var(--md-sys-shape-corner-full);
-  border-bottom-left-radius: var(--md-sys-shape-corner-full);
-}
-
-.mode-segment:last-child {
-  border-top-right-radius: var(--md-sys-shape-corner-full);
-  border-bottom-right-radius: var(--md-sys-shape-corner-full);
+.mode-segment:active {
+  transform: scale(0.97);
 }
 
 .mode-segment.selected {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 600;
+}
+
+.mode-segment-thumb {
+  position: absolute;
+  inset: 0;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--app-selected);
-  color: var(--app-on-selected);
-  box-shadow: var(--app-selected-shadow);
+  background: var(--md-sys-color-surface-bright);
+  box-shadow: var(--md-sys-elevation-soft);
+  pointer-events: none;
+}
+
+.mode-segment-inner {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--md-space-1);
 }
 
 .segment-check {
   font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mode-segment:active {
+    transform: none;
+  }
 }
 
 /* M3 Expressive segmented preference rows (2dp seams, 16dp outer / 4dp inner) */
