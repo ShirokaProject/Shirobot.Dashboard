@@ -3,15 +3,14 @@
     <header class="stream-head">
       <div class="stream-title">
         <button
+          v-if="showSidebarToggle"
           type="button"
-          class="arc-btn ghost icon-only sidebar-toggle"
-          :class="{ active: sidebarCollapsed }"
-          :title="sidebarCollapsed ? '展开左侧边栏 (Ctrl+B)' : '收起左侧边栏，沉浸式浏览 (Ctrl+B)'"
-          :aria-label="sidebarCollapsed ? '展开左侧边栏' : '收起左侧边栏'"
-          :aria-pressed="sidebarCollapsed"
+          class="arc-btn ghost icon-only sidebar-toggle active"
+          title="展开日志导航 (Ctrl+B)"
+          aria-label="展开日志导航"
           @click="emit('toggleSidebar')"
         >
-          <MdIcon name="arrow_back" class="sidebar-toggle-icon" :class="{ flipped: sidebarCollapsed }" />
+          <MdIcon name="arrow_back" class="sidebar-toggle-icon flipped" />
         </button>
         <span class="stream-icon" aria-hidden="true"><MdIcon name="code" /></span>
         <h2>{{ title }}</h2>
@@ -22,58 +21,76 @@
           <template v-if="filteredCount !== totalCount">{{ filteredCount }} / {{ totalCount }} 条</template>
           <template v-else>{{ totalCount }} 条</template>
         </span>
+
+        <!-- Guardrail badge when an explicit time-range filter is active -->
+        <motion.span
+          v-if="hasTimeFilter"
+          class="stream-filter-guard mono"
+          :variants="READOUT_VARIANTS"
+          initial="hidden"
+          animate="visible"
+          role="status"
+          title="当前已启用时间范围筛选（点击 × 清除）"
+        >
+          <MdIcon name="schedule" class="guard-icon" />
+          <span>已筛选 {{ timeStart || '00:00' }}–{{ timeEnd || '23:59' }}</span>
+          <button
+            type="button"
+            class="guard-clear-btn"
+            aria-label="清除时间范围筛选"
+            title="清除时间筛选"
+            @click="emit('clearTimeRange')"
+          >
+            <MdIcon name="close" />
+          </button>
+        </motion.span>
+
+        <!-- Visible viewport time-range readout while scrolling through logs -->
+        <motion.span
+          v-if="visibleRange"
+          class="stream-range-pill mono"
+          :variants="READOUT_VARIANTS"
+          initial="hidden"
+          animate="visible"
+          aria-live="polite"
+          title="当前屏幕可见日志的时间范围"
+        >
+          <MdIcon name="schedule" class="stream-range-icon" />
+          <span>{{ visibleRange }}</span>
+        </motion.span>
       </div>
 
       <div class="stream-actions">
-        <div class="date-controls">
-          <div class="date-picker-wrap">
-            <el-date-picker
-              :model-value="selectedDate"
-              type="date"
-              size="small"
-              format="YYYY-MM-DD"
-              value-format="YYYY-MM-DD"
-              :clearable="false"
-              :disabled-date="disableFutureDate"
-              placeholder="选择日期"
-              aria-label="选择日志日期"
-              @update:model-value="(value: string | null) => value && emit('update:selectedDate', String(value))"
-            />
-          </div>
-          <button
-            v-if="!isToday"
-            type="button"
-            class="arc-btn secondary"
-            @click="emit('selectToday')"
-          >
-            {{ isCurrentRun ? '回到今日' : '回到当前运行' }}
-          </button>
+        <button
+          v-if="!isToday"
+          type="button"
+          class="arc-btn secondary"
+          @click="emit('selectToday')"
+        >
+          {{ isCurrentRun ? '回到今日' : '回到当前运行' }}
+        </button>
+
+        <div class="header-time-control" role="group" aria-label="时间范围筛选（24 小时制）">
+          <span class="header-time-badge mono" title="24 小时制 (00:00 – 23:59)">24h</span>
+          <el-time-picker
+            v-model="rangeModel"
+            is-range
+            class="header-time-range"
+            :class="{ 'is-invalid': isRangeInvalid, 'has-value': hasTimeFilter }"
+            popper-class="log-time-popper"
+            format="HH:mm"
+            value-format="HH:mm"
+            range-separator="–"
+            start-placeholder="00:00"
+            end-placeholder="23:59"
+            :clearable="false"
+            aria-label="时间范围（24 小时制 HH:mm）"
+          />
         </div>
 
+        <span class="toolbar-sep" aria-hidden="true" />
+
         <div class="arc-toolbar">
-          <button
-            v-if="isToday"
-            type="button"
-            class="arc-btn"
-            :class="autoRefresh ? 'secondary' : 'primary'"
-            @click="emit('toggleAutoRefresh')"
-          >
-            <MdIcon :name="autoRefresh ? 'pause' : 'play_arrow'" />
-            <span>{{ autoRefresh ? '暂停' : '继续' }}</span>
-          </button>
-
-          <span v-if="isToday" class="toolbar-sep" aria-hidden="true" />
-
-          <button
-            type="button"
-            class="arc-btn ghost icon-only"
-            :title="terminalTheme === 'dark' ? '切换为亮色终端' : '切换为深黑终端'"
-            :aria-label="terminalTheme === 'dark' ? '切换为亮色终端' : '切换为深黑终端'"
-            :aria-pressed="terminalTheme === 'dark'"
-            @click="emit('toggleTerminalTheme')"
-          >
-            <el-icon><Sunny v-if="terminalTheme === 'dark'" /><Moon v-else /></el-icon>
-          </button>
           <button
             type="button"
             class="arc-btn ghost icon-only"
@@ -98,46 +115,63 @@
     </header>
 
     <p v-if="isToday && loadError && streamState !== 'live'" class="stream-error" role="alert">
-      <MdIcon name="error" />{{ loadError }}，{{ autoRefresh ? '正在自动重连' : '点击继续后重试' }}。
+      <MdIcon name="error" />{{ loadError }}，请尝试刷新重连。
     </p>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Moon, Sunny } from '@element-plus/icons-vue'
+import { motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
-import type { LogTerminalTheme } from '../../../features/dashboardPrefs'
+import { READOUT_VARIANTS } from '../../../features/motionPresets'
 import { streamStateLabels, type StreamState } from '../Logs'
 
 const props = defineProps<{
   title: string
   streamState: StreamState
-  autoRefresh: boolean
   loadError: string
   selectedDate: string
-  todayDate: string
   isToday: boolean
   isCurrentRun: boolean
   activeRunLabel: string
   historyLoading: boolean
   filteredCount: number
   totalCount: number
-  sidebarCollapsed: boolean
-  terminalTheme: LogTerminalTheme
+  showSidebarToggle: boolean
+  timeStart: string
+  timeEnd: string
+  visibleRange?: string
 }>()
 
 const emit = defineEmits<{
-  'update:selectedDate': [value: string]
   toggleSidebar: []
   selectToday: []
-  toggleAutoRefresh: []
-  toggleTerminalTheme: []
   refresh: []
   export: []
+  'update:timeStart': [value: string]
+  'update:timeEnd': [value: string]
+  clearTimeRange: []
 }>()
 
 const showStateChip = computed(() => !props.isToday || props.streamState !== 'live')
+const hasTimeFilter = computed(() => Boolean(props.timeStart || props.timeEnd))
+const isRangeInvalid = computed(() => Boolean(props.timeStart && props.timeEnd && props.timeStart > props.timeEnd))
+
+const rangeModel = computed<[string, string] | null>({
+  get(): [string, string] | null {
+    if (!props.timeStart && !props.timeEnd) return null
+    return [props.timeStart || '00:00', props.timeEnd || '23:59']
+  },
+  set(value: [string, string] | null) {
+    if (!value || !value.length) {
+      emit('clearTimeRange')
+      return
+    }
+    emit('update:timeStart', value[0] || '')
+    emit('update:timeEnd', value[1] || '')
+  }
+})
 
 const statusLabel = computed(() => {
   if (!props.isCurrentRun) return props.historyLoading ? '加载中' : `历史运行 · ${props.activeRunLabel}`
@@ -151,11 +185,6 @@ const statusChipClass = computed(() => {
   if (props.streamState === 'reconnecting') return 'error'
   return ''
 })
-
-function disableFutureDate(date: Date) {
-  const end = new Date(`${props.todayDate}T23:59:59`)
-  return date.getTime() > end.getTime()
-}
 </script>
 
 <style scoped>
@@ -170,7 +199,7 @@ function disableFutureDate(date: Date) {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--md-space-3);
+  gap: var(--md-space-2) var(--md-space-3);
   min-height: 44px;
   padding: 6px var(--md-space-4);
   border-bottom: 1px solid var(--app-card-outline);
@@ -262,6 +291,71 @@ function disableFutureDate(date: Date) {
   font-variant-numeric: tabular-nums;
 }
 
+/* Prominent guardrail chip when an explicit time-range filter is active */
+.stream-filter-guard {
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.guard-icon {
+  font-size: 13px;
+}
+
+.guard-clear-btn {
+  width: 18px;
+  height: 18px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  opacity: 0.78;
+  transition:
+    opacity var(--md-sys-motion-duration-short2) var(--app-ease-out),
+    background var(--md-sys-motion-duration-short2) var(--app-ease-out);
+}
+
+.guard-clear-btn:hover {
+  opacity: 1;
+  background: color-mix(in srgb, var(--md-sys-color-on-warning-container) var(--md-sys-state-hover-opacity), transparent);
+}
+
+/* Scroll-linked visible time-range readout pill */
+.stream-range-pill {
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 8px;
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--app-inset);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 11px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stream-range-icon {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
 .stream-actions {
   display: flex;
   flex-wrap: wrap;
@@ -269,70 +363,84 @@ function disableFutureDate(date: Date) {
   gap: var(--md-space-2);
 }
 
-.date-controls {
+.header-time-control {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
 
-.date-picker-wrap {
+.header-time-badge {
+  height: 20px;
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  --el-date-editor-width: 126px;
-  --el-input-height: 28px;
-}
-
-.date-picker-wrap :deep(.el-date-editor.el-input) {
-  width: 126px !important;
-  height: 28px !important;
-  line-height: 28px !important;
-}
-
-.date-picker-wrap :deep(.el-input__wrapper) {
-  box-sizing: border-box;
-  min-height: 28px !important;
-  height: 28px !important;
-  padding: 0 10px !important;
-  border: 1px solid var(--app-card-outline);
+  padding: 0 6px;
   border-radius: var(--md-sys-shape-corner-full);
-  background: var(--app-inset) !important;
-  box-shadow: none !important;
-  font: var(--md-sys-typescale-label-small);
-  font-family: var(--font-mono);
+  background: var(--app-inset);
+  color: var(--app-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+:deep(.header-time-range.el-date-editor) {
+  width: 158px;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--app-inset);
+  box-shadow: 0 0 0 1px var(--app-card-outline) inset;
   transition:
-    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard);
+    box-shadow var(--md-sys-motion-duration-short2) var(--app-ease-out),
+    background var(--md-sys-motion-duration-short2) var(--app-ease-out);
 }
 
-.date-picker-wrap :deep(.el-input__wrapper:hover) {
-  border-color: var(--md-sys-color-outline-variant);
-  background: var(--app-card) !important;
+:deep(.header-time-range.el-date-editor.has-value) {
+  background: var(--md-sys-color-secondary-container);
+  box-shadow: 0 0 0 1px var(--md-sys-color-outline-variant) inset;
 }
 
-.date-picker-wrap :deep(.el-input__inner) {
-  height: 26px !important;
-  line-height: 26px !important;
+:deep(.header-time-range.el-date-editor.is-active),
+:deep(.header-time-range.el-date-editor:focus-within) {
+  box-shadow: 0 0 0 1.5px var(--md-sys-color-primary) inset;
+}
+
+:deep(.header-time-range.el-date-editor.is-invalid) {
+  box-shadow: 0 0 0 1.5px var(--md-sys-color-error) inset;
+}
+
+:deep(.header-time-range .el-range-input) {
+  width: 44px;
   color: var(--md-sys-color-on-surface);
+  font-family: var(--font-mono);
   font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
 }
 
-.date-picker-wrap :deep(.el-input__prefix) {
+:deep(.header-time-range .el-range-input::placeholder) {
   color: var(--app-text-muted);
 }
 
-/* Arc UI quiet button system (uiarc.dev/components/button) */
-.arc-toolbar {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
+:deep(.header-time-range .el-range-separator) {
+  padding: 0 2px;
+  color: var(--app-text-muted);
+  font-size: 11.5px;
+}
+
+:deep(.header-time-range .el-range__icon) {
+  margin-right: 4px;
+  color: var(--app-text-muted);
+  font-size: 14px;
 }
 
 .toolbar-sep {
   width: 1px;
-  height: 14px;
-  margin-inline: 4px;
+  height: 18px;
   background: var(--app-card-outline);
+}
+
+.arc-toolbar {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
 }
 
 .arc-btn {
@@ -342,34 +450,17 @@ function disableFutureDate(date: Date) {
   justify-content: center;
   gap: 5px;
   padding: 0 10px;
-  border: 1px solid transparent;
+  border: 0;
   border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
   color: var(--md-sys-color-on-surface-variant);
   cursor: pointer;
   font: var(--md-sys-typescale-label-medium);
   font-size: 12px;
-  font-weight: 500;
   white-space: nowrap;
   transition:
-    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    border-color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    box-shadow var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    transform var(--app-motion-press) var(--app-ease-out);
-}
-
-.arc-btn .md-icon {
-  font-size: 15px;
-}
-
-.arc-btn:focus-visible {
-  outline: 2px solid var(--md-sys-color-primary);
-  outline-offset: 2px;
-}
-
-.arc-btn:active:not(:disabled) {
-  transform: scale(0.97);
+    background var(--md-sys-motion-duration-short2) var(--app-ease-out),
+    color var(--md-sys-motion-duration-short2) var(--app-ease-out);
 }
 
 .arc-btn.icon-only {
@@ -377,101 +468,97 @@ function disableFutureDate(date: Date) {
   padding: 0;
 }
 
-.arc-btn.icon-only:active:not(:disabled) {
-  transform: scale(0.94);
-}
-
-.arc-btn.primary {
-  background: var(--md-sys-color-primary);
-  color: var(--md-sys-color-on-primary);
-  box-shadow: var(--md-sys-elevation-soft);
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .arc-btn.primary:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--md-sys-color-on-primary) var(--md-sys-state-hover-opacity), var(--md-sys-color-primary));
-  }
-}
-
-.arc-btn.secondary {
-  border-color: var(--app-card-outline);
-  background: var(--app-inset);
+.arc-btn.ghost:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
   color: var(--md-sys-color-on-surface);
 }
 
-@media (hover: hover) and (pointer: fine) {
-  .arc-btn.secondary:hover:not(:disabled) {
-    border-color: var(--md-sys-color-outline-variant);
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), var(--app-inset));
-  }
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .arc-btn.ghost:hover:not(:disabled) {
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
-    color: var(--md-sys-color-on-surface);
-  }
+.arc-btn.secondary {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 500;
 }
 
 .arc-btn:disabled {
   cursor: default;
-  opacity: 0.38;
-  box-shadow: none;
+  opacity: 0.42;
+}
+
+.arc-btn:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
 }
 
 .stream-error {
+  margin: 0;
   display: flex;
   align-items: center;
-  gap: var(--md-space-2);
-  margin: 6px var(--md-space-4) 0;
-  padding: 6px var(--md-space-3);
-  border-radius: var(--md-sys-shape-corner-medium);
+  gap: 6px;
+  padding: 6px var(--md-space-4);
   background: var(--md-sys-color-error-container);
   color: var(--md-sys-color-on-error-container);
   font: var(--md-sys-typescale-body-small);
 }
 
-.stream-error .md-icon {
-  font-size: 16px;
+.spinning {
+  animation: spin 0.9s linear infinite;
 }
 
-@media (max-width: 720px) {
-  .stream-head {
-    padding: 10px 12px;
-    gap: 8px;
-  }
-
-  .stream-title {
-    width: 100%;
-  }
-
-  .stream-actions {
-    width: 100%;
-    justify-content: space-between;
-  }
-
-  .date-controls {
-    flex: 1 1 auto;
-    min-width: 0;
-  }
-
-  .date-picker-wrap {
-    flex: 0 1 132px;
-  }
-
-  .date-picker-wrap :deep(.el-date-editor.el-input) {
-    width: 100% !important;
-    min-width: 118px;
-  }
-
-  .stream-error {
-    margin: 6px 12px 0;
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .arc-btn:active:not(:disabled) {
-    transform: none;
+@media (max-width: 680px) {
+  .header-time-badge,
+  .toolbar-sep {
+    display: none;
   }
+}
+</style>
+
+<style>
+/* M3 themed popover for the 24-hour log time-range picker */
+.log-time-popper.el-popper {
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--app-card);
+  box-shadow: var(--md-sys-elevation-dialog);
+}
+
+.log-time-popper .el-time-range-picker__header {
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-medium);
+  font-weight: 600;
+}
+
+.log-time-popper .el-time-panel__content::after,
+.log-time-popper .el-time-panel__content::before {
+  border-color: var(--app-card-outline);
+}
+
+.log-time-popper .el-time-spinner__item {
+  color: var(--md-sys-color-on-surface-variant);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.log-time-popper .el-time-spinner__item.is-active {
+  color: var(--md-sys-color-on-surface);
+  font-weight: 700;
+}
+
+.log-time-popper .el-time-panel__footer {
+  border-top-color: var(--app-card-outline);
+}
+
+.log-time-popper .el-time-panel__btn.confirm {
+  color: var(--md-sys-color-primary);
+  font-weight: 600;
+}
+
+.log-time-popper .el-time-panel__btn.cancel {
+  color: var(--app-text-muted);
 }
 </style>

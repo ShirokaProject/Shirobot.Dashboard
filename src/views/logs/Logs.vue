@@ -1,77 +1,95 @@
 <template>
-  <div class="logs-page" :class="{ immersive: sidebarCollapsed }">
-    <LogCompactRail
-      v-if="sidebarCollapsed"
-      :all-sources="allSources"
-      :groups="sourceGroups"
-      :active-source="activeSource"
-      :run-count="runs.length"
-      :show-log-ids="dashboardPrefs.showLogIds"
-      :terminal-theme="dashboardPrefs.logTerminalTheme"
-      @select-source="activeSource = $event"
-      @expand="sidebarCollapsed = false"
-      @toggle-ids="setShowLogIds(!dashboardPrefs.showLogIds)"
-      @toggle-theme="setLogTerminalTheme(dashboardPrefs.logTerminalTheme === 'dark' ? 'light' : 'dark')"
-    />
+  <div class="logs-page" :class="`mode-${sidebarMode}`">
+    <!-- Single explicit 3-state sidebar slot: expanded (296px) ↔ rail (52px) ↔ hidden (0px, pure preview) -->
+    <aside
+      class="logs-side-slot"
+      :class="`mode-${sidebarMode}`"
+      :inert="sidebarMode === 'hidden' || undefined"
+      :aria-hidden="sidebarMode === 'hidden' || undefined"
+    >
+      <div
+        class="side-layer side-layer-expanded"
+        :class="{ active: sidebarMode === 'expanded' }"
+        :inert="sidebarMode !== 'expanded' || undefined"
+        :aria-hidden="sidebarMode !== 'expanded' || undefined"
+      >
+        <LogSidePanel
+          v-model:active-tab="activeTab"
+          :all-sources="allSources"
+          :source-groups="sourceGroups"
+          :active-source="activeSource"
+          :runs="runs"
+          :selected-run-id="selectedRunId"
+          :selected-date="selectedDate"
+          :today-date="todayDate"
+          :viewing-whole-day="viewingWholeDay"
+          :active-level="activeLevel"
+          :level-counts="levelCounts"
+          :time-start="timeStart"
+          :time-end="timeEnd"
+          :show-log-ids="dashboardPrefs.showLogIds"
+          :terminal-theme="dashboardPrefs.logTerminalTheme"
+          @update:active-source="activeSource = $event"
+          @select-run="selectRun"
+          @delete-run="deleteRun"
+          @refresh-runs="refreshRuns"
+          @update:active-level="activeLevel = $event"
+          @update:time-start="timeStart = $event"
+          @update:time-end="timeEnd = $event"
+          @clear-time-range="clearTimeRange"
+          @update:show-log-ids="setShowLogIds"
+          @update:terminal-theme="setLogTerminalTheme"
+          @collapse-to-rail="sidebarMode = 'rail'"
+          @hide-panel="sidebarMode = 'hidden'"
+        />
+      </div>
 
-    <div v-else class="logs-side-stack">
-      <LogSourceRail
-        v-model="activeSource"
-        :all-sources="allSources"
-        :groups="sourceGroups"
-      />
-
-      <LogExplorerCard
-        :runs="runs"
-        :selected-run-id="selectedRunId"
-        :selected-date="selectedDate"
-        :today-date="todayDate"
-        :viewing-whole-day="viewingWholeDay"
-        @select-run="selectRun"
-        @delete-run="deleteRun"
-        @refresh="refreshRuns"
-      />
-
-      <LogSummaryCard
-        :selected-date="selectedDate"
-        :active-level="activeLevel"
-        :level-counts="levelCounts"
-        :time-start="timeStart"
-        :time-end="timeEnd"
-        :show-log-ids="dashboardPrefs.showLogIds"
-        :terminal-theme="dashboardPrefs.logTerminalTheme"
-        @update:active-level="activeLevel = $event"
-        @update:time-start="timeStart = $event"
-        @update:time-end="timeEnd = $event"
-        @update:show-log-ids="setShowLogIds"
-        @update:terminal-theme="setLogTerminalTheme"
-        @clear-time-range="clearTimeRange"
-      />
-    </div>
+      <div
+        class="side-layer side-layer-rail"
+        :class="{ active: sidebarMode === 'rail' }"
+        :inert="sidebarMode !== 'rail' || undefined"
+        :aria-hidden="sidebarMode !== 'rail' || undefined"
+      >
+        <LogCompactRail
+          :all-sources="allSources"
+          :groups="sourceGroups"
+          :active-source="activeSource"
+          :run-count="runs.length"
+          :show-log-ids="dashboardPrefs.showLogIds"
+          :terminal-theme="dashboardPrefs.logTerminalTheme"
+          @select-source="activeSource = $event"
+          @expand="sidebarMode = 'expanded'"
+          @hide="sidebarMode = 'hidden'"
+          @open-tab="openPanelTab"
+          @toggle-ids="setShowLogIds(!dashboardPrefs.showLogIds)"
+          @toggle-theme="setLogTerminalTheme(dashboardPrefs.logTerminalTheme === 'dark' ? 'light' : 'dark')"
+        />
+      </div>
+    </aside>
 
     <section class="stream panel">
       <LogStreamHeader
         :title="activeSource === 'ALL' ? '全部日志' : activeSourceLabel"
         :stream-state="streamState"
-        :auto-refresh="autoRefresh"
         :load-error="loadError"
         :selected-date="selectedDate"
-        :today-date="todayDate"
         :is-today="isLiveMode"
         :is-current-run="isCurrentRun"
         :active-run-label="activeRunLabel"
         :history-loading="historyLoading"
         :filtered-count="filteredLogs.length"
         :total-count="runtimeLogs.length"
-        :sidebar-collapsed="sidebarCollapsed"
-        :terminal-theme="dashboardPrefs.logTerminalTheme"
-        @update:selected-date="selectedDate = $event"
-        @toggle-sidebar="sidebarCollapsed = !sidebarCollapsed"
+        :show-sidebar-toggle="sidebarMode === 'hidden'"
+        :time-start="timeStart"
+        :time-end="timeEnd"
+        :visible-range="visibleRange"
+        @toggle-sidebar="cycleSidebarFromHeader"
         @select-today="selectToday"
-        @toggle-auto-refresh="autoRefresh = !autoRefresh"
-        @toggle-terminal-theme="setLogTerminalTheme(dashboardPrefs.logTerminalTheme === 'dark' ? 'light' : 'dark')"
         @refresh="refreshLogs"
         @export="exportLogs(dashboardPrefs.showLogIds)"
+        @update:time-start="timeStart = $event"
+        @update:time-end="timeEnd = $event"
+        @clear-time-range="clearTimeRange"
       />
 
       <LogStreamViewport
@@ -91,6 +109,7 @@
         @select-source="activeSource = $event"
         @select-today="selectToday"
         @clear="clearLogs"
+        @visible-range="visibleRange = $event"
       />
     </section>
   </div>
@@ -99,13 +118,13 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import LogCompactRail from './components/LogCompactRail.vue'
-import LogSourceRail from './components/LogSourceRail.vue'
-import LogExplorerCard from './components/LogExplorerCard.vue'
-import LogSummaryCard from './components/LogSummaryCard.vue'
+import LogSidePanel, { type LogPanelTab } from './components/LogSidePanel.vue'
 import LogStreamHeader from './components/LogStreamHeader.vue'
 import LogStreamViewport from './components/LogStreamViewport.vue'
 import { dashboardPrefs, setLogTerminalTheme, setShowLogIds } from '../../features/dashboardPrefs'
 import { useLogsPage } from './Logs'
+
+type LogsSidebarMode = 'expanded' | 'rail' | 'hidden'
 
 const {
   normalizedKeyword,
@@ -117,7 +136,6 @@ const {
   sourceLabel,
   sourceGroups,
   allSources,
-  autoRefresh,
   streamState,
   loadError,
   todayDate,
@@ -143,14 +161,29 @@ const {
   exportLogs
 } = useLogsPage()
 
-const sidebarCollapsed = ref(true)
+const sidebarMode = ref<LogsSidebarMode>('rail')
+const activeTab = ref<LogPanelTab>('sources')
+const visibleRange = ref('')
+
+function openPanelTab(tab: LogPanelTab) {
+  activeTab.value = tab
+  sidebarMode.value = 'expanded'
+}
+
+function cycleSidebarFromHeader() {
+  if (sidebarMode.value === 'expanded') sidebarMode.value = 'rail'
+  else sidebarMode.value = 'expanded'
+}
 
 function onToggleSidebarShortcut(event: KeyboardEvent) {
   if (!((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'b')) return
   const target = event.target as HTMLElement | null
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   event.preventDefault()
-  sidebarCollapsed.value = !sidebarCollapsed.value
+  // Cycle expanded -> rail -> hidden -> expanded for fast keyboard control
+  if (sidebarMode.value === 'expanded') sidebarMode.value = 'rail'
+  else if (sidebarMode.value === 'rail') sidebarMode.value = 'hidden'
+  else sidebarMode.value = 'expanded'
 }
 
 onMounted(() => {
