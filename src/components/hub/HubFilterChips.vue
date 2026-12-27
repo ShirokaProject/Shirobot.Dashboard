@@ -1,44 +1,42 @@
 <template>
   <div class="panel-filter-row">
-    <LayoutGroup :id="`${groupId}-filter`">
-      <div class="chip-strip" role="radiogroup" :aria-label="label">
-        <button
-          v-for="item in items"
-          :key="item.key"
-          type="button"
-          role="radio"
-          class="filter-chip"
-          :class="{ active: modelValue === item.key }"
-          :aria-checked="modelValue === item.key"
-          @click="emit('update:modelValue', item.key)"
-        >
-          <motion.span
-            v-if="modelValue === item.key"
-            :layout-id="`${groupId}-filter-thumb`"
-            class="filter-chip-bg"
-            :transition="SPRING_PILL"
+    <div class="chip-strip" role="radiogroup" :aria-label="label">
+      <button
+        v-for="item in items"
+        :key="item.key"
+        type="button"
+        role="radio"
+        class="filter-chip"
+        :class="{ active: modelValue === item.key }"
+        :aria-checked="modelValue === item.key"
+        @click="emit('update:modelValue', item.key)"
+      >
+        <motion.span
+          class="filter-chip-bg"
+          :variants="PILL_FADE_VARIANTS"
+          :initial="false"
+          :animate="modelValue === item.key ? 'selected' : 'idle'"
+          aria-hidden="true"
+        />
+        <span class="filter-chip-inner">
+          <span
+            v-if="item.dotTone"
+            class="status-dot"
+            :class="item.dotTone"
             aria-hidden="true"
           />
-          <span class="filter-chip-inner">
-            <span
-              v-if="item.dotTone"
-              class="status-dot"
-              :class="item.dotTone"
-              aria-hidden="true"
-            />
-            <span>{{ item.label }}</span>
-            <span class="chip-count mono">{{ item.count }}</span>
-          </span>
-        </button>
-      </div>
-    </LayoutGroup>
+          <span>{{ item.label }}</span>
+          <span class="chip-count mono">{{ item.count }}</span>
+        </span>
+      </button>
+    </div>
     <span v-if="summary" class="panel-filter-summary mono">{{ summary }}</span>
   </div>
 </template>
 
 <script setup lang="ts">
-import { LayoutGroup, motion } from 'motion-v'
-import { SPRING_PILL } from '../../features/motionPresets'
+import { motion } from 'motion-v'
+import { PILL_FADE_VARIANTS } from '../../features/motionPresets'
 
 export interface HubFilterChip {
   key: string
@@ -87,6 +85,7 @@ const emit = defineEmits<{
 
 .filter-chip {
   position: relative;
+  isolation: isolate;
   height: 32px;
   display: inline-flex;
   align-items: center;
@@ -99,18 +98,41 @@ const emit = defineEmits<{
   font: var(--md-sys-typescale-label-medium);
   font-size: 13px;
   transition:
-    color var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
-    background var(--md-sys-motion-duration-short3) var(--md-sys-motion-easing-standard),
+    color var(--md-sys-motion-duration-short3) var(--app-ease-out),
     transform var(--app-motion-press) var(--app-ease-out);
+}
+
+/* M3 state layer kept lighter on hover (0.5 * 8% = 4%) so hovering never mimics the active pill */
+.filter-chip::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short2) var(--app-ease-out);
 }
 
 .filter-chip:active {
   transform: scale(0.97);
 }
 
+.filter-chip:active::before {
+  opacity: 1;
+}
+
+.filter-chip:focus-visible::before {
+  opacity: 0.7;
+}
+
 @media (hover: hover) and (pointer: fine) {
+  .filter-chip:hover::before {
+    opacity: 0.5;
+  }
+
   .filter-chip:not(.active):hover {
-    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
     color: var(--md-sys-color-on-surface);
   }
 }
@@ -123,14 +145,16 @@ const emit = defineEmits<{
 .filter-chip-bg {
   position: absolute;
   inset: 0;
+  z-index: 0;
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-secondary-container);
+  transform-origin: center;
   pointer-events: none;
 }
 
 .filter-chip-inner {
   position: relative;
-  z-index: 1;
+  z-index: 2;
   display: inline-flex;
   align-items: center;
   gap: 6px;

@@ -29,6 +29,26 @@
         <strong>{{ statusText }}</strong>
         <small v-if="checkedText">{{ checkedText }}</small>
       </span>
+      <ul v-if="updateItems?.length && !checking" class="update-item-list" aria-label="可单独更新项">
+        <li v-for="item in updateItems" :key="item.id" class="update-item-row">
+          <span class="update-item-text">
+            <strong>{{ item.name }}</strong>
+            <small class="mono">
+              <template v-if="item.version">v{{ item.version }} → </template>v{{ item.latestVersion }}
+            </small>
+          </span>
+          <button
+            type="button"
+            class="md-button tonal compact update-item-btn"
+            :disabled="item.disabled || updating"
+            :aria-busy="item.busy"
+            :aria-label="`更新 ${item.name} 到 v${item.latestVersion}`"
+            @click="emit('updateItem', item.id)"
+          >
+            {{ item.busy ? '准备中' : '更新' }}
+          </button>
+        </li>
+      </ul>
       <span class="check-actions">
         <button
           type="button"
@@ -40,7 +60,7 @@
           <MdIcon name="refresh" :class="{ spinning: checking }" />{{ checking ? '检查中' : '检查更新' }}
         </button>
         <button
-          v-if="updateCount && !checking"
+          v-if="showUpdateAll"
           type="button"
           class="md-button filled compact"
           :aria-busy="updating"
@@ -63,11 +83,22 @@ import { autoUpdate, loadAutoUpdate, setAutoUpdateEnabled, type AutoUpdateKind }
  * Shortcut for one host auto-update switch on the plugins / adapters page. It edits the same core config key as the
  * 配置中心, so the two never disagree; the schedule, restart policy and major-version rule stay in the 配置中心.
  */
+export interface AutoUpdateItem {
+  id: string
+  name: string
+  version?: string
+  latestVersion: string
+  busy?: boolean
+  disabled?: boolean
+}
+
 const props = defineProps<{
   kind: AutoUpdateKind
   noun: string
   /** Installed items with a newer version; the check row shows only when this is given */
   updateCount?: number
+  /** Optional list of updatable items for updating a single item directly */
+  updateItems?: AutoUpdateItem[]
   checking?: boolean
   /** 全部更新 is running */
   updating?: boolean
@@ -75,7 +106,14 @@ const props = defineProps<{
   compact?: boolean
 }>()
 
-const emit = defineEmits<{ check: []; updateAll: [] }>()
+const emit = defineEmits<{ check: []; updateAll: []; updateItem: [id: string] }>()
+
+const showUpdateAll = computed(() => {
+  if (!props.updateCount || props.checking) return false
+  // When per-item update rows are shown for a single item, avoid duplicating the button as "全部更新".
+  if (props.updateItems?.length === 1) return false
+  return true
+})
 
 const checkable = computed(() => typeof props.updateCount === 'number')
 const statusIcon = computed(() => props.checking ? 'refresh' : props.updateCount ? 'arrow_upward' : 'check_circle')
@@ -149,8 +187,8 @@ onMounted(() => loadAutoUpdate(true))
 }
 
 .auto-update-badge.accent {
-  background: var(--md-sys-color-tertiary-container);
-  color: var(--md-sys-color-on-tertiary-container);
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
 }
 
 .auto-update-badge.ok {
@@ -190,13 +228,75 @@ onMounted(() => loadAutoUpdate(true))
 }
 
 .auto-update-text a {
-  color: var(--app-accent);
-  text-decoration: none;
+  color: var(--md-sys-color-on-surface-variant);
+  text-decoration: underline;
+  text-decoration-color: var(--md-sys-color-outline-variant);
+  text-underline-offset: 2px;
 }
 
 .auto-update-text a:hover {
-  text-decoration: underline;
-  text-underline-offset: 2px;
+  color: var(--md-sys-color-on-surface);
+  text-decoration-color: var(--md-sys-color-on-surface);
+}
+
+.update-item-list {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.update-item-row {
+  display: flex;
+  align-items: center;
+  gap: var(--md-space-2);
+  padding: 6px 6px 6px var(--md-space-3);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--app-inset);
+}
+
+.update-item-text {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.update-item-text strong {
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-label-medium);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-item-text small {
+  overflow: hidden;
+  color: var(--app-text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.update-item-btn {
+  flex: 0 0 auto;
+  height: 28px;
+  padding: 0 var(--md-space-3);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.check-actions > .md-button.outlined {
+  background: transparent;
+  box-shadow: none;
+}
+
+.check-actions > .md-button.filled {
+  box-shadow: none;
 }
 
 .auto-update.is-compact {

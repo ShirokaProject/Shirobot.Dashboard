@@ -33,7 +33,7 @@
           <div class="host-toolbar-updates">
             <router-link
               v-if="hostUpdateSnapshot?.update_available"
-              class="md-button accent compact host-update-pill"
+              class="md-button tonal compact host-update-pill"
               to="/about"
               :title="`发现新版本 ${hostUpdateSnapshot.latest_version}`"
             >

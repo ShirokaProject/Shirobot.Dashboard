@@ -33,13 +33,7 @@
       </div>
     </div>
 
-    <nav ref="treeRef" class="drawer-tree">
-      <span
-        class="drawer-indicator"
-        :class="{ hidden: activeIndex < 0 }"
-        :style="{ transform: `translateY(${indicatorTop}px)` }"
-        aria-hidden="true"
-      ></span>
+    <nav class="drawer-tree">
       <div v-for="group in navigationGroups" :key="group.key" class="drawer-group">
         <span class="drawer-group-label">{{ group.label }}</span>
         <button
@@ -49,10 +43,18 @@
           type="button"
           class="drawer-item"
           :class="{ active: isActiveRoute(item.path) }"
+          :aria-current="isActiveRoute(item.path) ? 'page' : undefined"
           @pointerenter="preloadNavTarget(item.path)"
           @focus="preloadNavTarget(item.path)"
           @click="router.push(item.path)"
         >
+          <motion.span
+            class="drawer-item-bg"
+            :variants="PILL_FADE_VARIANTS"
+            :initial="false"
+            :animate="isActiveRoute(item.path) ? 'selected' : 'idle'"
+            aria-hidden="true"
+          />
           <el-icon class="nav-icon"><component :is="item.icon" /></el-icon>
           <span class="drawer-label">{{ item.label }}</span>
           <NavigationUpdateBadge :count="item.count" :text="item.badgeText" :floating="isDrawerCollapsed" />
@@ -61,7 +63,7 @@
     </nav>
 
     <div class="drawer-footer">
-      <ThemeModeSwitch :collapsed="isDrawerCollapsed" />
+      <ThemeControls placement="bottom-left" :show-label="!isDrawerCollapsed" />
     </div>
   </aside>
 
@@ -93,48 +95,27 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { ref } from 'vue'
+import { motion } from 'motion-v'
 import { useRoute, useRouter } from 'vue-router'
 import avatarUrl from '../../assets/images/avatar.png'
+import { PILL_FADE_VARIANTS } from '../../features/motionPresets'
 import { preloadRouteComponent } from '../../router/pageLoaders'
 import { navigationGroups, navigationItems } from '../navigation'
 import NavigationUpdateBadge from './NavigationUpdateBadge.vue'
 import { DASHBOARD_VERSION } from '../../version'
-import ThemeModeSwitch from './ThemeModeSwitch.vue'
+import ThemeControls from './ThemeControls.vue'
 
 const route = useRoute()
 const router = useRouter()
 
 const isAvatarSpinning = ref(false)
 const isDrawerCollapsed = ref(false)
-const treeRef = ref<HTMLElement | null>(null)
-const indicatorTop = ref(0)
 
 function isActiveRoute(path: string) {
   if (path === '/') return route.path === '/'
   return route.path.startsWith(path)
 }
-
-const activeIndex = computed(() => navigationItems.value.findIndex(item => isActiveRoute(item.path)))
-
-function updateIndicatorPosition() {
-  const tree = treeRef.value
-  if (!tree) return
-  const active = tree.querySelector<HTMLElement>('.drawer-item.active')
-  if (!active) return
-  const treeRect = tree.getBoundingClientRect()
-  const activeRect = active.getBoundingClientRect()
-  indicatorTop.value = Math.round(activeRect.top - treeRect.top + tree.scrollTop - 4)
-}
-
-onMounted(() => {
-  void nextTick(updateIndicatorPosition)
-})
-
-watch([activeIndex, isDrawerCollapsed], () => {
-  void nextTick(updateIndicatorPosition)
-  window.setTimeout(updateIndicatorPosition, 260)
-})
 
 function preloadNavTarget(path: string) {
   void preloadRouteComponent(path)
@@ -160,7 +141,8 @@ function triggerAvatarSpin() {
   width: 264px;
   height: 100vh;
   flex: 0 0 264px;
-  overflow: hidden;
+  overflow: visible;
+  z-index: 40;
   padding: 0 var(--md-space-3) var(--md-space-4);
   display: flex;
   flex-direction: column;
@@ -329,10 +311,12 @@ function triggerAvatarSpin() {
 }
 
 .drawer-footer {
+  position: relative;
+  z-index: 2;
   flex: 0 0 auto;
   align-self: stretch;
   margin-top: auto;
-  padding: var(--md-space-3) var(--md-space-2) var(--md-space-1);
+  padding: var(--md-space-2) var(--md-space-2) var(--md-space-1);
 }
 
 /* First mode button in the nav icon column: switch at 20 + 4 padding + 20 half-width = 44, icons centre at 50 */
@@ -414,7 +398,7 @@ function triggerAvatarSpin() {
 /* Navigation drawer item: full pill indicator, tightened from M3's 56dp so six items read as a list */
 .drawer-item {
   position: relative;
-  /* Never squeezed on a short window: the list scrolls instead, keeping the travelling indicator on its item */
+  isolation: isolate;
   flex-shrink: 0;
   /* Leave room on both sides for the focus outline inside the scroll container. */
   width: calc(100% - 2 * var(--md-space-2));
@@ -424,17 +408,45 @@ function triggerAvatarSpin() {
   display: flex;
   align-items: center;
   overflow: hidden;
-  padding: 0 var(--md-space-6) 0 var(--md-space-2);
+  padding: 0 var(--md-space-4) 0 var(--md-space-2);
   font: var(--md-sys-typescale-label-large);
   text-align: left;
   transition:
-    background var(--md-sys-motion-duration-short4) var(--md-sys-motion-easing-standard),
-    color var(--md-sys-motion-duration-short4),
+    color var(--md-sys-motion-duration-short3) var(--app-ease-out),
     transform var(--app-motion-press) var(--app-ease-out),
     width var(--drawer-motion-duration) var(--drawer-motion-easing),
     height var(--drawer-motion-duration) var(--drawer-motion-easing),
     margin-left var(--drawer-motion-duration) var(--drawer-motion-easing),
-    padding var(--drawer-motion-duration) var(--drawer-motion-easing);
+    padding var(--drawer-motion-duration) var(--drawer-motion-easing),
+    border-radius var(--drawer-motion-duration) var(--drawer-motion-easing);
+}
+
+/* M3 state layer kept lighter on hover (0.5 * 8% = 4%) so hovering never mimics the active pill */
+.drawer-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--md-sys-motion-duration-short2) var(--app-ease-out);
+}
+
+.drawer-item-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background: var(--md-sys-color-secondary-container);
+  transform-origin: center;
+  pointer-events: none;
+}
+
+.drawer-item > :not(.drawer-item-bg) {
+  position: relative;
+  z-index: 2;
 }
 
 .md3-drawer.collapsed .drawer-item {
@@ -492,60 +504,37 @@ function triggerAvatarSpin() {
   color: currentColor;
 }
 
-.drawer-item:hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
+@media (hover: hover) and (pointer: fine) {
+  .drawer-item:hover::before {
+    opacity: 0.5;
+  }
+
+  .drawer-item:not(.active):hover {
+    color: var(--md-sys-color-on-surface);
+  }
 }
 
-/* The active fill is one shared indicator that travels between items (see .drawer-indicator) */
+.drawer-item:focus-visible::before {
+  opacity: 0.7;
+}
+
 .drawer-item.active {
   color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
 }
 
 .drawer-item:active {
-  transform: scale(0.98);
+  transform: scale(0.985);
 }
 
-.drawer-indicator {
-  position: absolute;
-  top: var(--md-space-1);
-  left: var(--md-space-2);
-  width: calc(100% - 2 * var(--md-space-2));
-  height: 44px;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-secondary-container);
-  pointer-events: none;
-  transition:
-    /* Same curve as the page it opens and landing with it, so the two read as one move */
-    transform 240ms var(--app-ease-out),
-    opacity var(--md-sys-motion-duration-short3) var(--app-ease-out),
-    left var(--drawer-motion-duration) var(--drawer-motion-easing),
-    width var(--drawer-motion-duration) var(--drawer-motion-easing),
-    border-radius var(--drawer-motion-duration) var(--drawer-motion-easing);
-}
-
-.drawer-indicator.hidden {
-  opacity: 0;
-}
-
-.md3-drawer.collapsed .drawer-indicator {
-  left: 12px;
-  width: 48px;
-  border-radius: var(--md-sys-shape-corner-large);
+.drawer-item:active::before {
+  opacity: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .drawer-indicator {
-    transition: opacity var(--md-sys-motion-duration-short3) linear;
-  }
-
   .drawer-item:active {
     transform: none;
   }
-}
-
-.md3-drawer.collapsed .drawer-item:hover {
-  background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
-  color: var(--md-sys-color-on-surface-variant);
 }
 
 .md3-drawer.collapsed .drawer-item.active {

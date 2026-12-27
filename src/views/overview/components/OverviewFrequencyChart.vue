@@ -624,7 +624,7 @@ const previewScopeLabel = computed(() => (
 .chart-layout {
   flex: 1;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
+  grid-template-columns: 304px minmax(0, 1fr);
   align-items: stretch;
   min-height: 500px;
 }

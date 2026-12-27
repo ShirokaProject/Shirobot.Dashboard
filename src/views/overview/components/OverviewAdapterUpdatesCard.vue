@@ -46,7 +46,7 @@
               <strong>{{ adapter.name }}</strong>
               <span class="row-sub">{{ adapter.error }}</span>
             </div>
-            <router-link class="md-button outlined compact row-action" to="/adapters">处理</router-link>
+            <router-link class="md-button outlined compact row-action is-error-action" to="/adapters">处理</router-link>
           </li>
 
           <li v-for="item in displayUpdates" :key="`upd-${item.adapter.id}`" class="update-row">
@@ -55,7 +55,7 @@
               <strong>{{ item.adapter.name }}</strong>
               <span class="row-sub mono">v{{ item.adapter.version }} → v{{ item.latestVersion }}</span>
             </div>
-            <router-link class="md-button outlined compact row-action" to="/adapters">更新</router-link>
+            <router-link class="md-button tonal compact row-action" to="/adapters">更新</router-link>
           </li>
 
           <li v-if="!displayErrorAdapters.length && !displayUpdates.length" class="update-row calm">
@@ -134,14 +134,15 @@ const displayStoppedCount = computed(() => previewNormal.value ? 0 : stoppedCoun
 
 <style scoped>
 .preview-state-btn {
-  height: 24px;
-  padding: 0 var(--md-space-2);
+  height: 28px;
+  padding: 0 var(--md-space-3);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
-  color: var(--app-text-muted);
-  font: var(--md-sys-typescale-label-small);
-  font-size: 11px;
+  box-shadow: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -282,11 +283,18 @@ const displayStoppedCount = computed(() => previewNormal.value ? 0 : stoppedCoun
 }
 
 .row-action {
-  min-width: 56px;
-  height: 30px;
+  min-width: 60px;
+  height: 32px;
   justify-content: center;
-  padding: 0 var(--md-space-3);
+  padding: 0 var(--md-space-4);
+  box-shadow: none;
   font: var(--md-sys-typescale-label-medium);
+}
+
+.row-action.is-error-action:hover {
+  border-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
 }
 
 @media (prefers-reduced-motion: reduce) {

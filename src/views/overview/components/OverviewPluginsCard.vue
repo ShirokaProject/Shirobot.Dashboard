@@ -50,7 +50,7 @@
               <strong>{{ plugin.name }}</strong>
               <span class="row-sub">{{ plugin.errorMessage || '加载失败' }}</span>
             </div>
-            <router-link class="md-button outlined compact row-action" :to="{ path: '/plugins', query: { config: plugin.id } }">处理</router-link>
+            <router-link class="md-button outlined compact row-action is-error-action" :to="{ path: '/plugins', query: { config: plugin.id } }">处理</router-link>
           </li>
           <li v-if="displayUpdates.length" class="attention-row">
             <span class="row-avatar primary" aria-hidden="true"><MdIcon name="arrow_upward" /></span>
@@ -58,7 +58,7 @@
               <strong>{{ displayUpdates.length }} 个插件可更新</strong>
               <span class="row-sub">{{ displayUpdates.map(plugin => `${plugin.name} ${plugin.latestVersion}`).join(' · ') }}</span>
             </div>
-            <router-link class="md-button outlined compact row-action" to="/plugins">查看</router-link>
+            <router-link class="md-button tonal compact row-action" to="/plugins">查看</router-link>
           </li>
           <li v-if="!displayErrors.length && !displayUpdates.length" class="attention-row calm">
             <span class="row-avatar success" aria-hidden="true"><MdIcon name="check_circle" /></span>
@@ -116,14 +116,15 @@ const displaySegments = computed(() => {
 
 <style scoped>
 .preview-state-btn {
-  height: 24px;
-  padding: 0 var(--md-space-2);
+  height: 28px;
+  padding: 0 var(--md-space-3);
   border: 1px solid var(--md-sys-color-outline-variant);
   border-radius: var(--md-sys-shape-corner-full);
   background: transparent;
-  color: var(--app-text-muted);
-  font: var(--md-sys-typescale-label-small);
-  font-size: 11px;
+  box-shadow: none;
+  color: var(--md-sys-color-on-surface-variant);
+  font: var(--md-sys-typescale-label-medium);
+  font-size: 12px;
   cursor: pointer;
   white-space: nowrap;
   transition:
@@ -245,11 +246,18 @@ const displaySegments = computed(() => {
 }
 
 .row-action {
-  min-width: 56px;
-  height: 30px;
+  min-width: 60px;
+  height: 32px;
   justify-content: center;
-  padding: 0 var(--md-space-3);
+  padding: 0 var(--md-space-4);
+  box-shadow: none;
   font: var(--md-sys-typescale-label-medium);
+}
+
+.row-action.is-error-action:hover {
+  border-color: var(--md-sys-color-error);
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
 }
 
 .row-main {

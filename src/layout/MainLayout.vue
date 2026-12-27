@@ -169,10 +169,15 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
 
 .md3-content-area {
   flex: 1;
-  overflow: auto;
+  overflow-x: clip;
   box-sizing: border-box;
   padding: var(--md-space-1) var(--md-space-5) var(--md-space-5);
   width: 100%;
+}
+
+/* Reserve the scrollbar gutter across every shell page so short <-> tall switches never shift centered columns. */
+:global(html:has(.md3-app-shell)) {
+  scrollbar-gutter: stable;
 }
 
 .md3-content-frame {
