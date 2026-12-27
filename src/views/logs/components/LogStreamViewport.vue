@@ -397,6 +397,7 @@ const emit = defineEmits<{
   selectSource: [source: string]
   selectToday: []
   clear: []
+  visibleRange: [label: string]
 }>()
 
 const levelTokens: Record<LogLevel, string> = {
@@ -672,6 +673,74 @@ function glideOffset() {
   return transform === 'none' ? 0 : new DOMMatrix(transform).m42
 }
 
+let rangeRaf = 0
+let lastEmittedRange = ''
+
+function parseClockMinutes(time: string) {
+  const match = time.match(/^(\d{2}):(\d{2})/)
+  if (!match) return null
+  return Number(match[1]) * 60 + Number(match[2])
+}
+
+function formatRelativeAge(latestMin: number | null, topMin: number | null) {
+  if (latestMin === null || topMin === null) return ''
+  let diff = latestMin - topMin
+  if (diff < 0) diff += 24 * 60
+  if (diff < 1) return '刚刚'
+  if (diff < 60) return `${diff} 分钟前`
+  const hours = Math.floor(diff / 60)
+  return `${hours} 小时前`
+}
+
+function updateVisibleRange() {
+  rangeRaf = 0
+  const el = scroller.value
+  const trackEl = track.value
+  if (!el || !trackEl || !props.logs.length || following.value) {
+    if (lastEmittedRange) {
+      lastEmittedRange = ''
+      emit('visibleRange', '')
+    }
+    return
+  }
+
+  const rows = trackEl.children
+  if (!rows.length) return
+  const viewTop = el.scrollTop
+  const viewBottom = viewTop + el.clientHeight
+
+  let firstEl: HTMLElement | null = null
+  let lastEl: HTMLElement | null = null
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i] as HTMLElement
+    const top = row.offsetTop
+    const bottom = top + row.offsetHeight
+    if (bottom > viewTop && !firstEl) firstEl = row
+    if (top < viewBottom) lastEl = row
+    else break
+  }
+
+  const firstLog = firstEl ? logById.value.get(Number(firstEl.dataset.id)) : null
+  const lastLog = lastEl ? logById.value.get(Number(lastEl.dataset.id)) : null
+  if (!firstLog) return
+
+  const startClock = firstLog.time.slice(0, 5)
+  const endClock = (lastLog ?? firstLog).time.slice(0, 5)
+  const latestLog = props.logs.at(-1)
+  const age = latestLog ? formatRelativeAge(parseClockMinutes(latestLog.time), parseClockMinutes(firstLog.time)) : ''
+  const rangeText = startClock === endClock ? startClock : `${startClock}–${endClock}`
+  const label = age ? `${rangeText} · ${age}` : rangeText
+  if (label !== lastEmittedRange) {
+    lastEmittedRange = label
+    emit('visibleRange', label)
+  }
+}
+
+function scheduleVisibleRange() {
+  if (rangeRaf) return
+  rangeRaf = window.requestAnimationFrame(updateVisibleRange)
+}
+
 function syncScrollFlags() {
   const el = scroller.value
   if (!el) return
@@ -687,6 +756,7 @@ function syncScrollFlags() {
   }
   following.value = atBottom
   if (following.value) markSeen()
+  scheduleVisibleRange()
 }
 
 function onScroll() {
@@ -793,6 +863,7 @@ onBeforeUnmount(() => {
   window.clearTimeout(copiedTimer)
   window.clearTimeout(copiedLineTimer)
   window.clearTimeout(copiedSnippetTimer)
+  if (rangeRaf) window.cancelAnimationFrame(rangeRaf)
 })
 </script>
 
