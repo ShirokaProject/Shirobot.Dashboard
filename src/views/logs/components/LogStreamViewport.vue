@@ -103,6 +103,7 @@
         @wheel.passive="stopJumping"
         @touchstart.passive="stopJumping"
         @pointerdown="stopJumping"
+        @keydown="stopJumping"
       >
         <div
           ref="track"
@@ -282,85 +283,92 @@
 
     <!-- Slim IDE-style right console tool rail -->
     <aside class="console-rail" aria-label="控制台快捷操作">
-      <button
-        type="button"
-        class="rail-tool"
-        :class="{ active: findOpen }"
-        :disabled="!logs.length"
-        title="快速查找 (Ctrl+F)"
-        aria-label="快速查找"
-        @click="openFind"
-      >
-        <MdIcon name="search" />
-      </button>
+      <el-tooltip content="快速查找 (Ctrl+F)" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool"
+          :class="{ active: findOpen }"
+          :disabled="!logs.length"
+          aria-label="快速查找"
+          @click="openFind"
+        >
+          <MdIcon name="search" />
+        </button>
+      </el-tooltip>
 
       <span class="rail-sep" aria-hidden="true" />
 
-      <button
-        type="button"
-        class="rail-tool"
-        :disabled="!logs.length || !scrolledFromTop"
-        title="回到开头"
-        aria-label="回到开头"
-        @click="jumpToTop"
-      >
-        <MdIcon name="arrow_upward" />
-      </button>
+      <el-tooltip content="回到开头" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool"
+          :disabled="!logs.length || !scrolledFromTop"
+          aria-label="回到开头"
+          @click="jumpToTop"
+        >
+          <MdIcon name="arrow_upward" />
+        </button>
+      </el-tooltip>
 
-      <button
-        type="button"
-        class="rail-tool"
-        :class="{ active: isToday && following && logs.length > 0 }"
-        :disabled="!logs.length"
-        :title="isToday ? (following ? '正在跟随最新日志' : '回到页底并跟随最新日志') : '回到页底'"
-        aria-label="回到页底"
-        @click="jumpToBottom"
-      >
-        <MdIcon name="arrow_downward" />
-      </button>
-
-      <span class="rail-sep" aria-hidden="true" />
-
-      <button
-        type="button"
-        class="rail-tool"
-        :class="{ active: softWrap }"
-        :aria-pressed="softWrap"
-        :title="softWrap ? '关闭自动换行（单行横向滚动）' : '开启自动换行'"
-        aria-label="切换自动换行"
-        @click="softWrap = !softWrap"
-      >
-        <MdIcon name="code" />
-      </button>
-
-      <button
-        type="button"
-        class="rail-tool"
-        :disabled="!logs.length"
-        :title="copied ? '已复制当前日志' : '复制当前显示的日志'"
-        aria-label="复制日志"
-        @click="copyVisibleLogs"
-      >
-        <MdIcon :name="copied ? 'check' : 'content_copy'" />
-      </button>
+      <el-tooltip :content="isToday ? (following ? '正在跟随最新日志' : '回到页底并跟随最新日志') : '回到页底'" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool"
+          :class="{ active: isToday && following && logs.length > 0 }"
+          :disabled="!logs.length"
+          aria-label="回到页底"
+          @click="jumpToBottom"
+        >
+          <MdIcon name="arrow_downward" />
+        </button>
+      </el-tooltip>
 
       <span class="rail-sep" aria-hidden="true" />
 
-      <button
-        type="button"
-        class="rail-tool danger"
-        :disabled="!totalCount"
-        title="清屏（不影响后端日志）"
-        aria-label="清屏"
-        @click="emit('clear')"
-      >
-        <MdIcon name="delete" />
-      </button>
+      <el-tooltip :content="softWrap ? '关闭自动换行，改为横向滚动' : '开启自动换行'" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool"
+          :class="{ active: softWrap }"
+          :aria-pressed="softWrap"
+          aria-label="切换自动换行"
+          @click="softWrap = !softWrap"
+        >
+          <MdIcon name="wrap_text" />
+        </button>
+      </el-tooltip>
+
+      <el-tooltip :content="copied ? '已复制当前日志' : '复制当前显示的日志'" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool"
+          :disabled="!logs.length"
+          aria-label="复制日志"
+          @click="copyVisibleLogs"
+        >
+          <MdIcon :name="copied ? 'check' : 'content_copy'" />
+        </button>
+      </el-tooltip>
+
+      <span class="rail-sep" aria-hidden="true" />
+
+      <el-tooltip content="清屏（不影响后端日志）" placement="left" :show-after="200">
+        <button
+          type="button"
+          class="rail-tool danger"
+          :disabled="!totalCount"
+          aria-label="清屏"
+          @click="emit('clear')"
+        >
+          <MdIcon name="delete" />
+        </button>
+      </el-tooltip>
     </aside>
   </div>
 </template>
 
 <script setup lang="ts">
+import { jumpToLogEnd } from '../../../features/logs/scrollEnd'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AnimatePresence, motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
@@ -550,8 +558,8 @@ function highlightParts(text: string, logId: number) {
 
 function scrollToMatch(logId: number | null) {
   if (logId === null) return
+  stopJumping()
   following.value = false
-  jumping = 'none'
   nextTick(() => {
     const row = track.value?.querySelector<HTMLElement>(`[data-id="${logId}"]`)
     row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
@@ -747,10 +755,8 @@ function syncScrollFlags() {
   const effectiveHeight = el.scrollHeight - glideOffset()
   scrolledFromTop.value = el.scrollTop > 16
   const atBottom = effectiveHeight - el.scrollTop - el.clientHeight < 28
-  if (jumping === 'bottom') {
-    if (!atBottom) return
-    jumping = 'none'
-  } else if (jumping === 'top') {
+  if (jumping === 'bottom') return
+  if (jumping === 'top') {
     if (el.scrollTop > 8) return
     jumping = 'none'
   }
@@ -763,25 +769,37 @@ function onScroll() {
   syncScrollFlags()
 }
 
+let cancelEndJump: (() => void) | undefined
 function stopJumping() {
+  cancelEndJump?.()
+  cancelEndJump = undefined
   jumping = 'none'
 }
 
-function scrollToBottom(smooth = false) {
-  scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: smooth ? 'smooth' : 'auto' })
+function scrollToBottom() {
+  scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'instant' })
 }
 
 function jumpToTop() {
+  stopJumping()
   following.value = false
   jumping = 'top'
   scroller.value?.scrollTo({ top: 0, behavior: 'smooth' })
 }
 
 function jumpToBottom() {
+  const el = scroller.value
+  if (!el) return
+  stopJumping()
+  glide?.cancel()
   following.value = true
   jumping = 'bottom'
   markSeen()
-  scrollToBottom(true)
+  cancelEndJump = jumpToLogEnd(el, () => {
+    cancelEndJump = undefined
+    jumping = 'none'
+    syncScrollFlags()
+  })
 }
 
 async function copyVisibleLogs() {
@@ -828,10 +846,7 @@ watch(() => props.logs.at(-1)?.id, async (latest, previous) => {
   const anchor = previous === undefined ? null : track.value?.querySelector<HTMLElement>(`[data-id="${previous}"]`)
   const before = anchor?.getBoundingClientRect().top ?? 0
   await nextTick()
-  if (jumping === 'bottom') {
-    scrollToBottom(true)
-    return
-  }
+  if (jumping === 'bottom') return
   scrollToBottom()
   if (anchor?.isConnected && previous !== undefined && latest !== undefined && latest > previous) {
     const firstNewId = props.logs.find(log => log.id > previous)?.id ?? latest
@@ -841,7 +856,7 @@ watch(() => props.logs.at(-1)?.id, async (latest, previous) => {
 })
 
 watch(() => props.resetKey, async () => {
-  jumping = 'none'
+  stopJumping()
   following.value = props.isToday
   copiedLineId.value = null
   markSeen()
@@ -859,6 +874,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  stopJumping()
   window.removeEventListener('keydown', onGlobalKeydown)
   window.clearTimeout(copiedTimer)
   window.clearTimeout(copiedLineTimer)

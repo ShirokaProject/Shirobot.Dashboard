@@ -83,9 +83,8 @@
             :time-start="timeStart"
             :time-end="timeEnd"
             @update:active-level="emit('update:activeLevel', $event)"
-            @update:time-start="emit('update:timeStart', $event)"
-            @update:time-end="emit('update:timeEnd', $event)"
-            @clear-time-range="emit('clearTimeRange')"
+            :preset-minutes="presetMinutes"
+            @preset="emit('preset', $event)"
           />
         </template>
         <LogExplorerPane
@@ -173,6 +172,7 @@ const props = defineProps<{
   viewingWholeDay: boolean
   activeLevel: LevelFilter
   levelCounts: Record<LevelFilter, number>
+  presetMinutes: number | null
   timeStart: string
   timeEnd: string
   showLogIds: boolean
@@ -186,9 +186,7 @@ const emit = defineEmits<{
   deleteRun: [run: LogRunInfo]
   refreshRuns: []
   'update:activeLevel': [level: LevelFilter]
-  'update:timeStart': [value: string]
-  'update:timeEnd': [value: string]
-  clearTimeRange: []
+  preset: [minutes: number]
   'update:showLogIds': [value: boolean]
   'update:terminalTheme': [value: LogTerminalTheme]
   collapseToRail: []

@@ -128,11 +128,25 @@ export function useLogsPage() {
   const keyword = ref('')
   const activeLevel = ref<LevelFilter>('ALL')
   const activeSource = ref('ALL')
+  const presetMinutes = ref<number | null>(15)
   const timeStart = ref('')
   const timeEnd = ref('')
+
+  function applyPreset(minutes: number) {
+    presetMinutes.value = minutes
+    if (!minutes) {
+      timeStart.value = ''
+      timeEnd.value = ''
+      return
+    }
+    const now = new Date()
+    const start = new Date(now.getTime() - minutes * 60_000)
+    const clock = (date: Date) => date.toTimeString().slice(0, 5)
+    timeStart.value = formatLocalDate(start) === formatLocalDate(now) ? clock(start) : '00:00'
+    timeEnd.value = clock(now)
+  }
+  applyPreset(15)
   const autoRefresh = ref(true)
-  const streamState = ref<StreamState>('connecting')
-  const loadError = ref('')
 
   // Date & run selector: defaults to live current run (`latest`); picking an earlier date or archived run queries disk.
   const todayDate = ref(formatLocalDate())
@@ -170,7 +184,6 @@ export function useLogsPage() {
   }
 
   const normalizedKeyword = computed(() => keyword.value.trim().toLowerCase())
-  let stopStream: (() => void) | null = null
   let stopDemoStream: (() => void) | null = null
   let sourceTimer: ReturnType<typeof window.setInterval> | undefined
   let nextLogId = 1
@@ -278,73 +291,82 @@ export function useLogsPage() {
   const allSources = computed(() => sourceFilters.value.find(item => item.key === 'ALL')!)
   const activeSourceLabel = computed(() => sourceFilters.value.find(source => source.key === activeSource.value)?.label ?? activeSource.value)
 
-  // Only one EventSource is active. Flush its buffer before switching the destination.
-  let streamLogs = allLogs
-  const pendingLogs = createLogBuffer<LogEntry | string>(entries => {
-    const logs = entries.map(entry => typeof entry === 'string'
-      ? parseLogLine(entry, nextLogId++)
-      : createLogFromEntry(entry, nextLogId++))
-    const combined = streamLogs.value.length ? [...streamLogs.value, ...logs] : logs
-    streamLogs.value = combined.length > maxLogLines ? combined.slice(-maxLogLines) : combined
-  }, maxLogLines)
+  // The login stream includes older runs. Keep the current run subscribed so
+  // returning to System never replaces its snapshot with the first SSE batch.
+  function createFeed(rows: typeof allLogs) {
+    const state = ref<StreamState>('connecting')
+    const error = ref('')
+    let close: (() => void) | undefined
+    const buffer = createLogBuffer<LogEntry | string>(entries => {
+      const logs = entries.map(entry => typeof entry === 'string'
+        ? parseLogLine(entry, nextLogId++)
+        : createLogFromEntry(entry, nextLogId++))
+      rows.value = rows.value.length ? [...rows.value, ...logs].slice(-maxLogLines) : logs
+    }, maxLogLines)
 
-  function handleStreamMessage(message: LogStreamMessage) {
-    if (message.type === 'connected') {
-      loadError.value = ''
-      streamState.value = 'live'
-      return
+    function opened() {
+      error.value = ''
+      state.value = 'live'
     }
 
-    if (message.type === 'history') {
-      pendingLogs.clear()
-      streamLogs.value = []
-      pendingLogs.enqueue(message.data)
-      pendingLogs.flush()
-      return
+    function message(event: LogStreamMessage) {
+      if (event.type === 'connected') return opened()
+      if (event.type === 'history') {
+        buffer.clear()
+        rows.value = []
+      }
+      buffer.enqueue(event.data)
+      if (event.type === 'history') buffer.flush()
     }
 
-    pendingLogs.enqueue(message.data)
+    function stop() {
+      close?.()
+      close = undefined
+      buffer.flush()
+      state.value = 'paused'
+    }
+
+    function start(source?: string) {
+      stop()
+      state.value = 'connecting'
+      close = openLogEventStream(getLogStreamUrl(source, 'all', source ? 'all' : 'run'), {
+        message,
+        open: opened,
+        error: () => {
+          state.value = 'reconnecting'
+          error.value = '无法连接日志流 /api/v1/logs/stream'
+        },
+        invalid: () => { error.value = '日志流返回了无法解析的数据' }
+      })
+    }
+    return { state, error, message, start, stop, clear: buffer.clear }
   }
 
+  const mainFeed = createFeed(allLogs)
+  const loginFeed = createFeed(loginLogs)
+  const activeFeed = computed(() => isLiveMode.value && loginSource.value ? loginFeed : mainFeed)
+  const streamState = computed(() => activeFeed.value.state.value)
+  const loadError = computed(() => activeFeed.value.error.value)
+
   function closeSocket() {
-    stopStream?.()
-    stopStream = null
-    pendingLogs.flush()
+    mainFeed.stop()
+    loginFeed.stop()
     stopDemoStream?.()
     stopDemoStream = null
   }
 
   function connectStream() {
     closeSocket()
-
-    if (!autoRefresh.value) {
-      streamState.value = 'paused'
-      return
-    }
-
-    if (streamState.value !== 'reconnecting') streamState.value = 'connecting'
-
+    if (!autoRefresh.value) return
     if ((import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEMO === 'true') && isDemoMode()) {
+      mainFeed.state.value = 'connecting'
       void import('../../api/demo').then(({ openDemoLogStream }) => {
-        if (!disposed && autoRefresh.value && !stopDemoStream) stopDemoStream = openDemoLogStream(handleStreamMessage)
+        if (!disposed && autoRefresh.value && !stopDemoStream) stopDemoStream = openDemoLogStream(mainFeed.message)
       })
       return
     }
-
-    const source = loginSource.value
-    streamLogs = source ? loginLogs : allLogs
-    stopStream = openLogEventStream(getLogStreamUrl(source, 'all', source ? 'all' : 'run'), {
-      message: handleStreamMessage,
-      open: () => {
-        loadError.value = ''
-        streamState.value = 'live'
-      },
-      error: () => {
-        streamState.value = 'reconnecting'
-        loadError.value = '无法连接日志流 /api/v1/logs/stream'
-      },
-      invalid: () => { loadError.value = '日志流返回了无法解析的数据' }
-    })
+    mainFeed.start()
+    if (isLiveMode.value && loginSource.value) loginFeed.start(loginSource.value)
   }
 
   async function loadHistoricalDate(date: string) {
@@ -424,8 +446,7 @@ export function useLogsPage() {
   }
 
   function clearTimeRange() {
-    timeStart.value = ''
-    timeEnd.value = ''
+    applyPreset(0)
   }
 
   async function deleteRun(run: LogRunInfo) {
@@ -492,7 +513,8 @@ export function useLogsPage() {
 
   /** Local only: the backend keeps its own copy */
   function clearLogs() {
-    pendingLogs.clear()
+    mainFeed.clear()
+    loginFeed.clear()
     if (isLiveMode.value) {
       allLogs.value = []
       loginLogs.value = []
@@ -540,9 +562,18 @@ export function useLogsPage() {
     }
   })
 
-  watch(loginSource, source => {
-    loginLogs.value = source ? allLogs.value.filter(log => log.source === source) : []
-    if (autoRefresh.value && isLiveMode.value) connectStream()
+  let livePreset: number | null = 15
+  watch(isLiveMode, live => {
+    if (!live) {
+      livePreset = presetMinutes.value
+      if (livePreset) applyPreset(0)
+    } else if (livePreset !== null) applyPreset(livePreset)
+  })
+
+  watch([loginSource, isLiveMode], ([source, live]) => {
+    loginFeed.stop()
+    loginLogs.value = source && live ? allLogs.value.filter(log => log.source === source) : []
+    if (source && live && autoRefresh.value) loginFeed.start(source)
   })
 
   watch(autoRefresh, enabled => {
@@ -550,7 +581,6 @@ export function useLogsPage() {
       connectStream()
     } else {
       closeSocket()
-      streamState.value = 'paused'
     }
   })
 
@@ -558,6 +588,7 @@ export function useLogsPage() {
     void refreshSources()
     void refreshRuns()
     sourceTimer = window.setInterval(() => {
+      if (isLiveMode.value && presetMinutes.value) applyPreset(presetMinutes.value)
       void refreshSources()
       void refreshRuns()
     }, 5000)
@@ -568,7 +599,6 @@ export function useLogsPage() {
     disposed = true
     window.clearInterval(sourceTimer)
     closeSocket()
-    pendingLogs.clear()
   })
 
   return {
@@ -576,6 +606,8 @@ export function useLogsPage() {
     normalizedKeyword,
     activeLevel,
     activeSource,
+    presetMinutes,
+    applyPreset,
     timeStart,
     timeEnd,
     activeSourceLabel,

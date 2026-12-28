@@ -25,6 +25,7 @@
           :viewing-whole-day="viewingWholeDay"
           :active-level="activeLevel"
           :level-counts="levelCounts"
+          :preset-minutes="presetMinutes"
           :time-start="timeStart"
           :time-end="timeEnd"
           :show-log-ids="dashboardPrefs.showLogIds"
@@ -34,9 +35,7 @@
           @delete-run="deleteRun"
           @refresh-runs="refreshRuns"
           @update:active-level="activeLevel = $event"
-          @update:time-start="timeStart = $event"
-          @update:time-end="timeEnd = $event"
-          @clear-time-range="clearTimeRange"
+          @preset="applyPreset"
           @update:show-log-ids="setShowLogIds"
           @update:terminal-theme="setLogTerminalTheme"
           @collapse-to-rail="sidebarMode = 'rail'"
@@ -87,8 +86,8 @@
         @select-today="selectToday"
         @refresh="refreshLogs"
         @export="exportLogs(dashboardPrefs.showLogIds)"
-        @update:time-start="timeStart = $event"
-        @update:time-end="timeEnd = $event"
+        @update:time-start="presetMinutes = null; timeStart = $event"
+        @update:time-end="presetMinutes = null; timeEnd = $event"
         @clear-time-range="clearTimeRange"
       />
 
@@ -103,7 +102,7 @@
         :empty-icon="emptyIcon"
         :empty-title="emptyTitle"
         :empty-hint="emptyHint"
-        :reset-key="`${selectedRunId}:${viewingWholeDay}:${selectedDate}:${activeSource}:${activeLevel}:${normalizedKeyword}:${timeStart}:${timeEnd}`"
+        :reset-key="`${selectedRunId}:${viewingWholeDay}:${selectedDate}:${activeSource}:${activeLevel}:${normalizedKeyword}:${presetMinutes ?? [timeStart, timeEnd].join('-')}`"
         :terminal-theme="dashboardPrefs.logTerminalTheme === 'auto' ? panelMode : dashboardPrefs.logTerminalTheme"
         :data-panel-mode="panelMode"
         :show-log-ids="dashboardPrefs.showLogIds"
@@ -141,6 +140,8 @@ const {
   normalizedKeyword,
   activeLevel,
   activeSource,
+  presetMinutes,
+  applyPreset,
   timeStart,
   timeEnd,
   activeSourceLabel,

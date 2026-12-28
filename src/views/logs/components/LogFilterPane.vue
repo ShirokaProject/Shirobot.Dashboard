@@ -57,7 +57,7 @@
               v-if="hasTimeRange"
               type="button"
               class="section-action"
-              @click="clearRange"
+              @click="emit('preset', 0)"
             >
               重置
             </button>
@@ -68,8 +68,8 @@
               :key="preset.key"
               type="button"
               class="preset-chip"
-              :class="{ active: presetKey === preset.key }"
-              @click="applyPreset(preset.minutes)"
+              :class="{ active: presetMinutes === preset.minutes }"
+              @click="emit('preset', preset.minutes)"
             >
               {{ preset.label }}
             </button>
@@ -81,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
 import { FOLD_CHEVRON_TRANSITION, FOLD_VARIANTS } from '../../../features/motionPresets'
@@ -91,20 +91,17 @@ const props = defineProps<{
   selectedDate: string
   activeLevel: LevelFilter
   levelCounts: Record<LevelFilter, number>
+  presetMinutes: number | null
   timeStart: string
   timeEnd: string
 }>()
 
 const emit = defineEmits<{
   'update:activeLevel': [level: LevelFilter]
-  'update:timeStart': [value: string]
-  'update:timeEnd': [value: string]
-  clearTimeRange: []
+  preset: [minutes: number]
 }>()
 
 const collapsed = ref(false)
-const presetKey = ref<'all' | '15m' | '1h' | '6h' | 'custom'>('all')
-
 const tiles: Array<{ value: LevelFilter; label: string; tone?: string }> = [
   { value: 'ALL', label: '全部' },
   { value: 'INFO', label: 'INFO', tone: 'info' },
@@ -124,35 +121,6 @@ const presets: Array<{ key: '15m' | '1h' | '6h' | 'all'; label: string; minutes:
 const hasTimeRange = computed(() => Boolean(props.timeStart || props.timeEnd))
 const activeFilterCount = computed(() => Number(props.activeLevel !== 'ALL') + Number(hasTimeRange.value))
 
-watch([() => props.timeStart, () => props.timeEnd], ([start, end]) => {
-  if (!start && !end) presetKey.value = 'all'
-})
-
-function pad2(n: number) {
-  return String(n).padStart(2, '0')
-}
-
-function toHHmm(date: Date) {
-  return `${pad2(date.getHours())}:${pad2(date.getMinutes())}`
-}
-
-function applyPreset(minutes: number) {
-  if (minutes === 0) {
-    clearRange()
-    return
-  }
-  const end = new Date()
-  const start = new Date(end.getTime() - minutes * 60_000)
-  const clampedStart = start.getDate() !== end.getDate() ? '00:00' : toHHmm(start)
-  presetKey.value = minutes === 15 ? '15m' : minutes === 60 ? '1h' : '6h'
-  emit('update:timeStart', clampedStart)
-  emit('update:timeEnd', toHHmm(end))
-}
-
-function clearRange() {
-  presetKey.value = 'all'
-  emit('clearTimeRange')
-}
 </script>
 
 <style scoped>
