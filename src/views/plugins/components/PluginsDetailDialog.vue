@@ -84,6 +84,7 @@
             :plugin-id="installedPlugin.id"
             :plugin-name="installedPlugin.name"
             :plugin-version="installedPlugin.version"
+            :pages-enabled="visible && installedPlugin.status === 'enabled'"
           >
             <template v-if="actions.length" #side-actions>
               <div class="inline-plugin-actions">

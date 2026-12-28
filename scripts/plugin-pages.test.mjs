@@ -215,3 +215,34 @@ test('adapter pages keep render, events, files and uploads under the adapter ins
   assert.ok(requests[3].url.includes('/panel%2Fx/upload?'))
   assert.ok(requests[6].url.includes('/panel%2Fx/files?'))
 })
+
+test('same plugin refreshes custom pages on enable, save and reopening the retained dialog', async () => {
+  const { usePluginPages } = await server.ssrLoadModule('/src/views/pluginPages/usePluginPages.ts')
+  const visible = ref(true), status = ref('disabled'), scope = effectScope()
+  requests = []
+  const nav = scope.run(() => usePluginPages('Example', () => visible.value && status.value === 'enabled'))
+  try {
+    assert.equal(requests.length, 0)
+    response = json({ pages: [] })
+    status.value = 'enabled'
+    await nextTick()
+    await settled(() => !nav.loading.value)
+    assert.equal(requests.length, 1)
+    response = json({ pages: [examplePage] })
+    await nav.load()
+    assert.equal(nav.pages.value[0].id, 'library')
+    visible.value = false
+    await nextTick()
+    assert.equal(nav.pages.value.length, 0)
+    response = json({ pages: [{ ...examplePage, id: 'updated' }] })
+    visible.value = true
+    await settled(() => nav.pages.value[0]?.id === 'updated')
+    assert.equal(requests.length, 3)
+    assert.ok(requests.every(r => r.init.cache === 'no-store'))
+    status.value = 'disabled'
+    await nextTick()
+    assert.equal(nav.pages.value.length, 0)
+  } finally {
+    scope.stop()
+  }
+})

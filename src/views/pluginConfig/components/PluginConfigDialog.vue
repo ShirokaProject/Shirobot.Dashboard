@@ -180,10 +180,16 @@ async function requestClose(done?: () => void) {
 async function save() {
   if (rawMode.value) {
     const status = await raw.save()
-    if (status !== null) ElMessage.success(applyStatusMessage(status) || '配置已保存')
+    if (status !== null) {
+      ElMessage.success(applyStatusMessage(status) || '配置已保存')
+      void pageNavigation.load()
+    }
     return
   }
-  if (state.dirty.value && !(await state.save())) return
+  if (state.dirty.value) {
+    if (!(await state.save())) return
+    void pageNavigation.load()
+  }
   if (instanceDirty.value) {
     if (idError.value) { view.value = INSTANCE_VIEW; return }
     instanceSaving.value = true

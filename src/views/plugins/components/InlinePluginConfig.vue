@@ -186,9 +186,11 @@ const props = withDefaults(defineProps<{
   pluginId: string
   pluginName: string
   pluginVersion?: string
+  pagesEnabled?: boolean
   target?: ConfigTarget
 }>(), {
   pluginVersion: '',
+  pagesEnabled: true,
   target: 'plugin'
 })
 
@@ -199,7 +201,7 @@ const emit = defineEmits<{
 const pluginIdRef = toRef(props, 'pluginId')
 const state = usePluginConfig(pluginIdRef, () => props.target)
 const raw = useRawConfig(pluginIdRef, () => props.target)
-const pageNavigation = usePluginPages(pluginIdRef, () => Boolean(props.pluginId), () => props.target)
+const pageNavigation = usePluginPages(pluginIdRef, () => props.pagesEnabled, () => props.target)
 const rawMode = ref(false)
 const activeView = ref('')
 
@@ -315,13 +317,14 @@ async function handleSave() {
     const result = await raw.save()
     if (result) {
       ElMessage.success(applyStatusMessage(result === 'saved' ? undefined : result) || 'config.toml 已保存')
-      await state.load()
+      await Promise.all([state.load(), pageNavigation.load()])
     }
     return
   }
   if (state.dirty.value) {
     const ok = await state.save()
     if (!ok) return
+    void pageNavigation.load()
   }
   if (instanceDirty.value) {
     if (idError.value) {

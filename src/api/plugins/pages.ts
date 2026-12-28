@@ -33,7 +33,7 @@ export function pluginPagePath(pluginId: string, pageId: string, kind: PageOwner
   return `${pluginPagesPath(pluginId, kind)}/${encodeURIComponent(pageId)}`
 }
 export function getPluginPages(pluginId: string, signal?: AbortSignal, kind: PageOwnerKind = 'plugins') {
-  return apiRequest<{ pages: PluginPage[] }>(pluginPagesPath(pluginId, kind), { signal })
+  return apiRequest<{ pages: PluginPage[] }>(pluginPagesPath(pluginId, kind), { signal, cache: 'no-store' })
 }
 export function getPluginPageData(pluginId: string, pageId: string, page: number, pageSize: number,
   filters: Record<string, string>, signal?: AbortSignal, kind: PageOwnerKind = 'plugins') {
