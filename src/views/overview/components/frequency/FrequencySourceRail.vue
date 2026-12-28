@@ -132,7 +132,7 @@
 
               <div v-if="groupsFor(adapter.id).length" class="group-list">
                 <button
-                  v-for="group in groupsFor(adapter.id)"
+                  v-for="group in visibleGroups(adapter.id)"
                   :key="group.id"
                   type="button"
                   class="group-btn"
@@ -162,6 +162,15 @@
                     <span class="source-count mono">{{ groupTotalFor(adapter.id, group) }}</span>
                   </span>
                 </button>
+                <button
+                  v-if="groupsFor(adapter.id).length > groupLimit"
+                  type="button"
+                  class="more-groups"
+                  :aria-expanded="showAll.has(adapter.id)"
+                  @click="toggleGroups(adapter.id)"
+                >
+                  {{ showAll.has(adapter.id) ? '收起' : '查看其余 ' + (groupsFor(adapter.id).length - groupLimit) + ' 个会话' }}
+                </button>
               </div>
             </div>
           </motion.div>
@@ -171,7 +180,7 @@
 </template>
 
 <script setup lang="ts">
-import { reactive } from 'vue'
+import { computed, reactive } from 'vue'
 import { motion } from 'motion-v'
 import type { AdapterStatus } from '../../../../api'
 import MdIcon from '../../../../components/MdIcon.vue'
@@ -226,8 +235,26 @@ function accountAvatar(adapterId: string) {
   return [account?.avatar, account?.fallbackAvatar].find(url => showImage(url))
 }
 
-function groupsFor(adapterId: string) {
-  return props.groupsByAdapter[adapterId] ?? []
+const groupLimit = 5
+const showAll = reactive(new Set<string>())
+const rankedGroups = computed(() => Object.fromEntries(
+  Object.entries(props.groupsByAdapter).map(([id, groups]) => [
+    id, [...groups].sort((a, b) => groupTotalFor(id, b) - groupTotalFor(id, a))
+  ])
+))
+
+function toggleGroups(id: string) {
+  if (showAll.has(id)) showAll.delete(id)
+  else showAll.add(id)
+}
+
+function visibleGroups(id: string) {
+  const groups = groupsFor(id)
+  return showAll.has(id) ? groups : groups.slice(0, groupLimit)
+}
+
+function groupsFor(adapterId: string): RailGroupItem[] {
+  return rankedGroups.value[adapterId] ?? []
 }
 
 function groupTotalFor(adapterId: string, group: RailGroupItem) {
@@ -286,7 +313,34 @@ function platformIcon(platform: string) {
   gap: var(--md-space-1);
 }
 
+.more-groups {
+  padding: 6px 10px;
+  background: transparent;
+  border: 0;
+  border-radius: 16px;
+  color: var(--md-sys-color-primary);
+  font: var(--md-sys-typescale-label-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.more-groups:hover {
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+/* The conversation list must not determine the height of the message chart. */
+@media (min-width: 761px) {
+  .source-tree {
+    flex: 1 1 0;
+    min-height: 0;
+    contain: size;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
 .source-group {
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
 }

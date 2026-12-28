@@ -90,6 +90,7 @@
 
           <template v-else-if="rangeTotal > 0 || previewMessages.length > 0">
             <FrequencyMessagePreview
+              v-if="previewMessages.length"
               :messages="previewMessages"
               :scope-label="previewScopeLabel"
               :active-time="hoveredTime"
@@ -97,6 +98,7 @@
               :limit-options="msgCountOptions"
               @update:limit="messageLimit = $event"
             />
+            <PanelEmpty v-else class="preview-unavailable" :icon="ChatDotRound" title="暂时无法获取到消息" />
             <FrequencyLineChart
               v-if="rangeTotal > 0"
               :bars="visibleBars"
@@ -645,12 +647,15 @@ const previewScopeLabel = computed(() => (
   min-width: 0;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: var(--md-space-4);
   padding: var(--md-space-4) var(--md-space-5);
   transition:
     opacity var(--md-sys-motion-duration-medium1) var(--app-ease-out),
     filter var(--md-sys-motion-duration-medium1) var(--app-ease-out);
+}
+
+.preview-unavailable {
+  border-bottom: 1px solid var(--app-card-outline);
 }
 
 .chart-pane.is-offline {

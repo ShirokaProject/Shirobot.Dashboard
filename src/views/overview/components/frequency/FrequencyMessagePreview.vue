@@ -167,7 +167,7 @@ watch(highlightedId, id => {
 
 <style scoped>
 .preview-strip {
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -267,7 +267,7 @@ watch(highlightedId, id => {
   display: flex;
   flex-direction: column;
   gap: var(--md-space-3);
-  max-height: 440px;
+  max-height: clamp(260px, 36vh, 400px);
   overflow-y: auto;
   margin: 0;
   padding: 2px var(--md-space-2) 4px 0;
