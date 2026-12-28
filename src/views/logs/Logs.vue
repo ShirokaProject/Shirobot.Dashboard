@@ -62,7 +62,7 @@
           @hide="sidebarMode = 'hidden'"
           @open-tab="openPanelTab"
           @toggle-ids="setShowLogIds(!dashboardPrefs.showLogIds)"
-          @toggle-theme="setLogTerminalTheme(dashboardPrefs.logTerminalTheme === 'dark' ? 'light' : 'dark')"
+          @update:terminal-theme="setLogTerminalTheme"
         />
       </div>
     </aside>
@@ -104,7 +104,8 @@
         :empty-title="emptyTitle"
         :empty-hint="emptyHint"
         :reset-key="`${selectedRunId}:${viewingWholeDay}:${selectedDate}:${activeSource}:${activeLevel}:${normalizedKeyword}:${timeStart}:${timeEnd}`"
-        :terminal-theme="dashboardPrefs.logTerminalTheme"
+        :terminal-theme="dashboardPrefs.logTerminalTheme === 'auto' ? panelMode : dashboardPrefs.logTerminalTheme"
+        :data-panel-mode="panelMode"
         :show-log-ids="dashboardPrefs.showLogIds"
         @select-source="activeSource = $event"
         @select-today="selectToday"
@@ -123,6 +124,16 @@ import LogStreamHeader from './components/LogStreamHeader.vue'
 import LogStreamViewport from './components/LogStreamViewport.vue'
 import { dashboardPrefs, setLogTerminalTheme, setShowLogIds } from '../../features/dashboardPrefs'
 import { useLogsPage } from './Logs'
+import { activeColorMode } from '../../theme'
+
+const systemDark = window.matchMedia('(prefers-color-scheme: dark)')
+const prefersDark = ref(systemDark.matches)
+const syncScheme = () => { prefersDark.value = systemDark.matches }
+onMounted(() => systemDark.addEventListener('change', syncScheme))
+onBeforeUnmount(() => systemDark.removeEventListener('change', syncScheme))
+const panelMode = computed(() => activeColorMode.value === 'system'
+  ? (prefersDark.value ? 'dark' : 'light')
+  : activeColorMode.value)
 
 type LogsSidebarMode = 'expanded' | 'rail' | 'hidden'
 

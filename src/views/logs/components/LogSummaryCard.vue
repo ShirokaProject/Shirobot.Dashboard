@@ -105,14 +105,9 @@
 import { computed } from 'vue'
 import { LayoutGroup, motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
-import type { LogTerminalTheme } from '../../../features/dashboardPrefs'
+import { terminalThemes, type LogTerminalTheme } from '../../../features/dashboardPrefs'
 import { SPRING_PILL } from '../../../features/motionPresets'
 import type { LevelFilter } from '../Logs'
-
-const terminalThemes: Array<{ value: LogTerminalTheme; label: string }> = [
-  { value: 'dark', label: '深黑' },
-  { value: 'light', label: '亮色' }
-]
 
 const props = defineProps<{
   selectedDate: string

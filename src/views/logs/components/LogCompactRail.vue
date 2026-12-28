@@ -88,11 +88,11 @@
     <button
       type="button"
       class="compact-btn"
-      :title="terminalTheme === 'dark' ? '切换为亮色终端' : '切换为深黑终端'"
-      aria-label="切换日志终端配色"
-      @click="emit('toggleTheme')"
+      :title="themeHint"
+      :aria-label="themeHint"
+      @click="emit('update:terminalTheme', nextTheme.value)"
     >
-      <MdIcon :name="terminalTheme === 'dark' ? 'dark_mode' : 'light_mode'" />
+      <MdIcon :name="currentTheme.icon" />
     </button>
   </aside>
 </template>
@@ -101,7 +101,7 @@
 import { computed } from 'vue'
 import { motion } from 'motion-v'
 import MdIcon from '../../../components/MdIcon.vue'
-import type { LogTerminalTheme } from '../../../features/dashboardPrefs'
+import { terminalThemes, type LogTerminalTheme } from '../../../features/dashboardPrefs'
 import { PILL_FADE_VARIANTS } from '../../../features/motionPresets'
 import type { LogPanelTab } from './LogSidePanel.vue'
 import type { LogRailGroup, LogRailSource } from './LogSourceRail.vue'
@@ -115,13 +115,18 @@ const props = defineProps<{
   terminalTheme: LogTerminalTheme
 }>()
 
+const themeIndex = computed(() => terminalThemes.findIndex(mode => mode.value === props.terminalTheme))
+const currentTheme = computed(() => terminalThemes[themeIndex.value]!)
+const nextTheme = computed(() => terminalThemes[(themeIndex.value + 1) % terminalThemes.length]!)
+const themeHint = computed(() => `终端配色：${currentTheme.value.label}，点击切换为${nextTheme.value.label}`)
+
 const emit = defineEmits<{
   selectSource: [key: string]
   expand: []
   hide: []
   openTab: [tab: LogPanelTab]
   toggleIds: []
-  toggleTheme: []
+  'update:terminalTheme': [value: LogTerminalTheme]
 }>()
 
 function iconForKind(kind: string) {

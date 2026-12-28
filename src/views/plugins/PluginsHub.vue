@@ -186,6 +186,7 @@
       :format-date="market.formatDate"
       :format-compatibility="market.formatCompatibility"
       @execute-action="installed.executePluginAction"
+      @toggle="installed.togglePlugin"
       @retry="plugin => installed.togglePlugin(plugin, true)"
       @update="preparePluginUpdate"
       @delete="installed.deletePlugin"

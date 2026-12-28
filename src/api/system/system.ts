@@ -97,7 +97,10 @@ export interface PendingDataImportInfo {
   plugins: string[]
 }
 
+export interface MigrationFile { path: string; bytes: number }
+
 export interface DataMigrationSummaryResponse {
+  entries?: MigrationFile[]
   config: {
     exists: boolean
     bytes: number
@@ -118,6 +121,7 @@ export interface DataMigrationSummaryResponse {
 }
 
 export interface DataExportQuery {
+  selected?: string[]
   config: boolean
   adapters: boolean
   plugins: boolean
@@ -134,6 +138,8 @@ export interface DataImportPreviewResponse {
     exported_at: string
   } | null
   contents: {
+    entries?: MigrationFile[]
+    partial?: boolean
     has_config: boolean
     has_adapters: boolean
     has_plugins: boolean
@@ -149,6 +155,7 @@ export interface DataImportPreviewResponse {
 }
 
 export interface DataImportConfirmRequest {
+  selected?: string[]
   mode: DataImportMode
   preserve_api_config: boolean
   restart: boolean
@@ -183,7 +190,9 @@ export function exportHostData(options: DataExportQuery) {
   const pad = (value: number) => String(value).padStart(2, '0')
   const now = new Date()
   const fallback = `shirobot-backup-${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.zip`
-  return apiFileDownloadRequest(`/api/v1/system/data/export?${params.toString()}`, fallback)
+  return apiFileDownloadRequest(`/api/v1/system/data/export?${params.toString()}`, fallback, options.selected ? {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(options.selected)
+  } : undefined)
 }
 
 export function uploadDataImportArchive(file: File) {

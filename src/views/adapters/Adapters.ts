@@ -181,6 +181,6 @@ export function useAdaptersPage() {
   }
   watch(installFile, () => { installPreview.value = null; installError.value = '' })
   onMounted(() => { void loadAdapters() })
-  useBackgroundRefresh(() => loadAdapters(true))
+  useBackgroundRefresh(() => loadAdapters(true), 2_000)
   return { packages, packageControls, runPackage, removePackage, instanceVisible, instanceId, instanceName, instanceError, openInstance, createInstance, adapters, selectedId, selected, loading, operation, error, message, messageType, installVisible, installFile, installPreview, installReplace, installError, installBusy, draggingAdapterFile, loadAdapters, run, submitInstall, confirmInstall, closeInstall }
 }

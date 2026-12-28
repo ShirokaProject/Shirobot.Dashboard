@@ -6,14 +6,20 @@ const DEMO_BUILD_ENABLED = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DE
 const DEFAULT_MULTI_BACKEND =
   Boolean(import.meta.env.VITE_API_BASE_URL) || import.meta.env.VITE_ENABLE_BACKEND_SWITCH === 'true'
 
-export type LogTerminalTheme = 'dark' | 'light'
+export const terminalThemes = [
+  { value: 'auto', label: '跟随面板', icon: 'computer' },
+  { value: 'light', label: '浅色终端', icon: 'light_mode' },
+  { value: 'dark', label: '深色终端', icon: 'dark_mode' }
+] as const
+
+export type LogTerminalTheme = (typeof terminalThemes)[number]['value']
 
 export interface DashboardPreferences {
   /** Allow entering demo mode via `#demo` on the login page (effective only in demo-capable builds). */
   allowDemoHash: boolean
   /** Show multi-backend management on the login sidebar and top-bar switcher. */
   allowMultiBackend: boolean
-  /** Console surface appearance on the running logs page: deep pitch-black or theme-matched light. */
+  /** Console surface appearance on the running logs page: follow the panel or override its appearance. */
   logTerminalTheme: LogTerminalTheme
   /** Show recorded group and user IDs in message logs on the running logs page. */
   showLogIds: boolean
@@ -23,7 +29,7 @@ function readPreferences(): DashboardPreferences {
   const defaults: DashboardPreferences = {
     allowDemoHash: DEMO_BUILD_ENABLED,
     allowMultiBackend: DEFAULT_MULTI_BACKEND,
-    logTerminalTheme: 'dark',
+    logTerminalTheme: 'auto',
     showLogIds: false
   }
   try {

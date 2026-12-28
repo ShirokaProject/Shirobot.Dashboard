@@ -8,7 +8,7 @@
     append-to-body
     @update:model-value="emit('update:visible', Boolean($event))"
   >
-    <div v-swap="swapKey" class="dialog-shell">
+    <div ref="shell" v-swap="swapKey" class="dialog-shell">
       <header class="dialog-header">
         <div v-if="detailKind === 'instance' && selectedInstance" class="dialog-head-info">
           <span
@@ -57,6 +57,14 @@
         <span v-else></span>
 
         <div class="dialog-head-actions">
+          <el-switch
+            v-if="detailKind === 'instance' && selectedInstance"
+            :model-value="selectedInstance.loaded"
+            :disabled="busy"
+            :before-change="() => configEditor?.canToggle(!selectedInstance!.loaded) ?? true"
+            :aria-label="selectedInstance.loaded ? '停止实例' : '启动实例'"
+            @change="(value: string | number | boolean) => emit('runInstance', selectedInstance!.id, value ? 'start' : 'stop')"
+          />
           <div v-if="detailKind === 'instance' && selectedInstance" class="dialog-mode-tabs" role="tablist" aria-label="切换视图">
             <button
               type="button"
@@ -75,13 +83,6 @@
               @click="emit('update:detailMode', 'detail')"
             >详情</button>
           </div>
-          <el-switch
-            v-if="detailKind === 'instance' && selectedInstance"
-            :model-value="selectedInstance.loaded"
-            :disabled="busy"
-            :aria-label="selectedInstance.loaded ? '停止实例' : '启动实例'"
-            @change="(value: string | number | boolean) => emit('runInstance', selectedInstance!.id, value ? 'start' : 'stop')"
-          />
           <button type="button" class="drawer-close-btn" aria-label="关闭详情" @click="emit('update:visible', false)">
             <MdIcon name="close" />
           </button>
@@ -91,6 +92,7 @@
       <template v-if="detailKind === 'instance' && selectedInstance">
         <div v-if="detailMode === 'config'" class="dialog-config-body" aria-label="适配器实例配置">
           <InlinePluginConfig
+            ref="configEditor"
             :key="selectedInstance.id"
             target="adapter"
             :plugin-id="selectedInstance.id"
@@ -149,6 +151,8 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { useDetailTransition } from '../../../components/hub/useDetailTransition'
 import type { AdapterMarketEntry, AdapterStatus } from '../../../api'
 import MdIcon from '../../../components/MdIcon.vue'
 import { vSwap } from '../../../features/motion'
@@ -159,7 +163,7 @@ import AdapterDetail from './AdapterDetail.vue'
 import AdapterMarketDetail from './AdapterMarketDetail.vue'
 import AdapterPackageDetail from './AdapterPackageDetail.vue'
 
-defineProps<{
+const props = defineProps<{
   visible: boolean
   detailKind: 'instance' | 'package' | 'market'
   detailMode: 'config' | 'detail'
@@ -179,6 +183,9 @@ defineProps<{
   packageOperation: string
   currentOperation: string
 }>()
+
+useDetailTransition(props)
+const configEditor = useTemplateRef<InstanceType<typeof InlinePluginConfig>>('configEditor')
 
 const emit = defineEmits<{
   'update:visible': [value: boolean]

@@ -151,7 +151,7 @@ import { computed } from 'vue'
 import { LayoutGroup, motion } from 'motion-v'
 import type { LogRunInfo } from '../../../api'
 import MdIcon from '../../../components/MdIcon.vue'
-import type { LogTerminalTheme } from '../../../features/dashboardPrefs'
+import { terminalThemes, type LogTerminalTheme } from '../../../features/dashboardPrefs'
 import { EASE_SWAP, SPRING_PILL } from '../../../features/motionPresets'
 import type { LevelFilter } from '../Logs'
 import LogExplorerPane from './LogExplorerPane.vue'
@@ -160,11 +160,6 @@ import LogSourcePane from './LogSourcePane.vue'
 import type { LogRailGroup, LogRailSource } from './LogSourceRail.vue'
 
 export type LogPanelTab = 'sources' | 'history'
-
-const terminalThemes: Array<{ value: LogTerminalTheme; label: string; icon: string }> = [
-  { value: 'dark', label: '深黑终端', icon: 'dark_mode' },
-  { value: 'light', label: '亮色终端', icon: 'light_mode' }
-]
 
 const props = defineProps<{
   activeTab: LogPanelTab
@@ -442,7 +437,11 @@ const tabs = computed(() => [
   border-color: transparent;
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
-  font-weight: 600;
+}
+
+.pref-toggle > span:last-child {
+  line-height: 16px;
+  transform: translateY(0.5px);
 }
 
 .pref-dot {

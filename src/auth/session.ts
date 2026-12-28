@@ -45,7 +45,10 @@ export function getDashboardSession(): DashboardSession | null {
   }
 }
 
+export let sessionRevision = 0
+
 export function saveDashboardSession(session: DashboardSession) {
+  sessionRevision++
   sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(
     session.mode === 'demo'
       ? { mode: 'demo', token: '' }
@@ -54,6 +57,7 @@ export function saveDashboardSession(session: DashboardSession) {
 }
 
 export function clearDashboardSession() {
+  sessionRevision++
   sessionStorage.removeItem(SESSION_STORAGE_KEY)
 }
 

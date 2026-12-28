@@ -3,7 +3,7 @@
     <div class="section-head">
       <div class="section-title">
         <span class="section-icon" aria-hidden="true"><MdIcon name="deployed_code" /></span>
-        <h3>适配器更新</h3>
+        <h3>适配器</h3>
         <span class="section-meta">{{ adapters.length ? `${onlineCount} / ${adapters.length} 个在线` : '平台连接' }}</span>
       </div>
       <div class="section-actions">

@@ -1,85 +1,61 @@
 <template>
   <div class="config-page">
     <nav class="page-nav panel" aria-label="配置分类">
-      <LayoutGroup id="config-nav-tabs">
-        <div class="nav-sections">
-          <div v-if="groups.length" class="nav-section">
-            <p class="nav-section-label">主程序配置</p>
-            <div class="nav-list">
-              <button
-                v-for="group in groups"
-                :key="group.key"
-                type="button"
-                class="nav-pill"
-                :class="{ selected: isGroupSelected(group.key) }"
-                :aria-current="isGroupSelected(group.key) ? 'true' : undefined"
-                @click="activeGroup = group.key"
-              >
-                <motion.span
-                  v-if="isGroupSelected(group.key)"
-                  layout-id="config-nav-thumb"
-                  class="nav-pill-thumb"
-                  :transition="SPRING_PILL"
-                  aria-hidden="true"
-                />
-                <span class="nav-pill-inner">
-                  <MdIcon :name="group.icon" />
-                  <span class="nav-pill-label">{{ group.label }}</span>
-                  <small class="mono">{{ group.fields.length }}</small>
-                </span>
-              </button>
-            </div>
-          </div>
-
-          <div v-if="groups.length" class="nav-divider" aria-hidden="true" />
-
-          <div class="nav-section">
-            <p class="nav-section-label">面板与维护</p>
-            <div class="nav-list">
-              <button
-                type="button"
-                class="nav-pill"
-                :class="{ selected: isAppearance }"
-                :aria-current="isAppearance ? 'true' : undefined"
-                @click="activeGroup = APPEARANCE_GROUP_KEY"
-              >
-                <motion.span
-                  v-if="isAppearance"
-                  layout-id="config-nav-thumb"
-                  class="nav-pill-thumb"
-                  :transition="SPRING_PILL"
-                  aria-hidden="true"
-                />
-                <span class="nav-pill-inner">
-                  <MdIcon name="settings" />
-                  <span class="nav-pill-label">面板设置</span>
-                  <small>本地</small>
-                </span>
-              </button>
-              <button
-                type="button"
-                class="nav-pill"
-                :class="{ selected: isDataMigration }"
-                :aria-current="isDataMigration ? 'true' : undefined"
-                @click="activeGroup = DATA_MIGRATION_GROUP_KEY"
-              >
-                <motion.span
-                  v-if="isDataMigration"
-                  layout-id="config-nav-thumb"
-                  class="nav-pill-thumb"
-                  :transition="SPRING_PILL"
-                  aria-hidden="true"
-                />
-                <span class="nav-pill-inner">
-                  <MdIcon name="deployed_code" />
-                  <span class="nav-pill-label">数据迁移</span>
-                  <small>迁出/入</small>
-                </span>
-              </button>
-            </div>
-          </div>
+      <div class="nav-sections">
+        <div v-if="groups.length" class="nav-section">
+          <p class="nav-section-label">主程序配置</p>
+          <ConfigNavGroup class="nav-list">
+            <button
+              v-for="group in groups"
+              :key="group.key"
+              type="button"
+              class="nav-pill"
+              :class="{ selected: isGroupSelected(group.key) }"
+              :aria-current="isGroupSelected(group.key) ? 'true' : undefined"
+              @click="activeGroup = group.key"
+            >
+              <span class="nav-pill-inner">
+                <MdIcon :name="group.icon" />
+                <span class="nav-pill-label">{{ group.label }}</span>
+              </span>
+            </button>
+          </ConfigNavGroup>
         </div>
-      </LayoutGroup>
+
+        <div v-if="groups.length" class="nav-divider" aria-hidden="true" />
+
+        <div class="nav-section">
+          <p class="nav-section-label">面板与维护</p>
+          <ConfigNavGroup class="nav-list">
+            <button
+              type="button"
+              class="nav-pill"
+              :class="{ selected: isAppearance }"
+              :aria-current="isAppearance ? 'true' : undefined"
+              @click="activeGroup = APPEARANCE_GROUP_KEY"
+            >
+              <span class="nav-pill-inner">
+                <MdIcon name="settings" />
+                <span class="nav-pill-label">面板设置</span>
+                <small>本地</small>
+              </span>
+            </button>
+            <button
+              type="button"
+              class="nav-pill"
+              :class="{ selected: isDataMigration }"
+              :aria-current="isDataMigration ? 'true' : undefined"
+              @click="activeGroup = DATA_MIGRATION_GROUP_KEY"
+            >
+              <span class="nav-pill-inner">
+                <MdIcon name="deployed_code" />
+                <span class="nav-pill-label">数据迁移</span>
+                <small>迁出/入</small>
+              </span>
+            </button>
+          </ConfigNavGroup>
+        </div>
+      </div>
       <p class="nav-foot">
         主程序配置保存后写入宿主配置文件；面板设置仅保存在当前浏览器。
         <a :href="DOCS_URL" target="_blank" rel="noreferrer">查看文档<MdIcon name="open_in_new" /></a>
@@ -170,8 +146,9 @@
 </template>
 
 <script setup lang="ts">
-import { LayoutGroup, motion } from 'motion-v'
-import { EASE_SWAP, SPRING_PILL } from '../../features/motionPresets'
+import { motion } from 'motion-v'
+import ConfigNavGroup from '../../components/ConfigNavGroup.vue'
+import { EASE_SWAP } from '../../features/motionPresets'
 import { onBeforeRouteLeave } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MdIcon from '../../components/MdIcon.vue'

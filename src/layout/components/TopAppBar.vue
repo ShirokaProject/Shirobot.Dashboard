@@ -253,21 +253,6 @@ function logout() {
     display: none;
   }
 
-  .top-actions-row {
-    height: 40px;
-    gap: 0;
-    padding: 0 2px;
-    border: 1px solid var(--app-card-outline);
-    border-radius: var(--md-sys-shape-corner-full);
-    background: var(--app-card);
-  }
-
-  .top-actions-row .logout-button {
-    width: 36px;
-    height: 36px;
-    border: 0;
-    border-radius: var(--md-sys-shape-corner-full);
-  }
 }
 
 @media (max-width: 599px) and (prefers-reduced-motion: reduce) {

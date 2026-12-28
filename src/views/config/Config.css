@@ -88,14 +88,6 @@
   transform: scale(0.98);
 }
 
-.nav-pill-thumb {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-secondary-container);
-  pointer-events: none;
-}
-
 .nav-pill-inner {
   position: relative;
   z-index: 1;
@@ -108,7 +100,7 @@
 }
 
 .nav-pill-label {
-  color: var(--md-sys-color-on-surface);
+  color: inherit;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -134,15 +126,6 @@
 .nav-pill:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
-}
-
-.nav-pill.selected {
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-.nav-pill.selected .nav-pill-label {
-  color: inherit;
-  font-weight: 600;
 }
 
 .nav-foot {

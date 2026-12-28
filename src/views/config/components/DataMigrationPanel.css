@@ -421,3 +421,21 @@
     flex-direction: column;
   }
 }
+
+.scope-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.mode-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+@media (max-width: 600px) {
+  .scope-actions {
+    flex-direction: column-reverse;
+    align-items: flex-end;
+  }
+}

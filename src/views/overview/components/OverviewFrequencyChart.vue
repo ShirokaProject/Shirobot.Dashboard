@@ -250,7 +250,7 @@ async function loadActivity() {
     activity.value = response
     if (!initializedExpand.value && response.adapters.length) {
       const withChildren = response.adapters
-        .filter(item => item.user_id || item.name || item.channels.length)
+        .filter(item => item.user_id || item.name || item.channels.some(ch => ch.total > 0))
         .map(item => item.id)
       if (withChildren.length) {
         expandedAdapters.value = withChildren.slice(0, 2)
@@ -317,14 +317,13 @@ function selectGroup(adapterId: string, groupId: string) {
   activeGroupId.value = groupId
 }
 
-function numericQqGroupAvatar(platform: string | null | undefined, channelId: string, type: string) {
-  if (type !== 'group' || !/^\d{5,}$/.test(channelId)) return null
-  const key = (platform ?? '').toLowerCase()
-  if (key.includes('official')) return null
-  if (key === 'qq' || key.includes('milky') || key.includes('lagrange')) {
-    return `https://p.qlogo.cn/gh/${channelId}/${channelId}/100`
-  }
-  return null
+function qqAvatar(platform: string | null | undefined, id?: string | null, group = false) {
+  const key = platform?.toLowerCase() ?? ''
+  if (!id || !/^\d{5,12}$/.test(id) || key.includes('official')) return null
+  if (key !== 'qq' && !key.includes('milky') && !key.includes('lagrange')) return null
+  return group
+    ? `https://p.qlogo.cn/gh/${id}/${id}/100`
+    : `https://q1.qlogo.cn/g?b=qq&nk=${id}&s=100`
 }
 
 const liveAdapterMap = computed(() => {
@@ -350,7 +349,8 @@ const accountsByAdapter = computed<Record<string, RailAccountItem | null>>(() =>
       result[adapter.id] = {
         name: live.name || adapter.name,
         tag: live.user_id || adapterStatusLabel(adapter),
-        avatar: live.avatar ?? null
+        avatar: live.avatar?.trim() || null,
+        fallbackAvatar: qqAvatar(live.platform || adapter.platform, live.user_id)
       }
     } else {
       result[adapter.id] = null
@@ -363,22 +363,24 @@ const groupsByAdapter = computed<Record<string, RailGroupItem[]>>(() => {
   const result: Record<string, RailGroupItem[]> = {}
   for (const adapter of props.adapters) {
     if (isDemo) {
-      result[adapter.id] = getAdapterGroups(adapter.id).map(g => ({
-        id: g.id,
-        name: g.name,
-        type: 'group',
-        avatar: g.avatar
-      }))
+      result[adapter.id] = getAdapterGroups(adapter.id)
+        .filter(g => (groupTotals.value[groupTotalKey(adapter.id, g.id)] ?? 0) > 0)
+        .map(g => ({
+          id: g.id,
+          name: g.name,
+          type: 'group',
+          avatar: g.avatar
+        }))
       continue
     }
     const live = liveAdapterMap.value.get(adapter.id)
     result[adapter.id] = live
-      ? live.channels.map(ch => ({
+      ? live.channels.filter(ch => ch.total > 0).map(ch => ({
         id: ch.id,
         name: ch.name,
         type: ch.type,
         total: ch.total,
-        avatar: numericQqGroupAvatar(live.platform ?? adapter.platform, ch.id, ch.type)
+        avatar: ch.type === 'group' ? qqAvatar(live.platform || adapter.platform, ch.id, true) : null
       }))
       : []
   }
@@ -441,6 +443,11 @@ const groupTotals = computed<Record<string, number>>(() => {
     }
   }
   return result
+})
+
+// A date change can remove the selected group. Keep its instance selected.
+watch([groupsByAdapter, activeGroupId], () => {
+  if (activeGroupId.value && !selectedGroup.value) activeGroupId.value = null
 })
 
 const adapterTotals = computed<Record<string, number>>(() => {

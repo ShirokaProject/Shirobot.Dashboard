@@ -319,11 +319,6 @@ function triggerAvatarSpin() {
   padding: var(--md-space-2) var(--md-space-2) var(--md-space-1);
 }
 
-/* First mode button in the nav icon column: switch at 20 + 4 padding + 20 half-width = 44, icons centre at 50 */
-.drawer-footer :deep(.mode-switch:not(.collapsed)) {
-  margin-left: 6px;
-}
-
 .drawer-tree {
   position: relative;
   display: flex;

@@ -1,4 +1,4 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onActivated, onBeforeUnmount, onDeactivated, onMounted } from 'vue'
 import { hasPendingHostChange } from '../../api/core/http'
 import { createRefreshGate } from './refreshGate'
 
@@ -8,8 +8,9 @@ import { createRefreshGate } from './refreshGate'
  * so a tab left open overnight does not keep showing replaced versions.
  */
 export function useBackgroundRefresh(refresh: () => Promise<unknown>, intervalMs = 60_000) {
+  let active = false
   const gate = createRefreshGate(refresh, {
-    isVisible: () => document.visibilityState !== 'hidden',
+    isVisible: () => active && document.visibilityState !== 'hidden',
     isBusy: hasPendingHostChange
   })
   let interval: number | undefined
@@ -18,13 +19,25 @@ export function useBackgroundRefresh(refresh: () => Promise<unknown>, intervalMs
     if (document.visibilityState === 'visible') void gate.trigger()
   }
 
-  onMounted(() => {
+  function start() {
+    if (active) return
+    active = true
     interval = window.setInterval(() => { void gate.trigger() }, intervalMs)
     document.addEventListener('visibilitychange', onVisibilityChange)
-  })
+  }
 
-  onBeforeUnmount(() => {
+  function stop() {
+    active = false
     window.clearInterval(interval)
     document.removeEventListener('visibilitychange', onVisibilityChange)
+  }
+
+  onMounted(start)
+  onActivated(() => {
+    if (active) return
+    start()
+    void gate.trigger()
   })
+  onDeactivated(stop)
+  onBeforeUnmount(stop)
 }

@@ -296,7 +296,8 @@ export function useOverviewPage() {
   })
 
   // Load errors are shown per card and cleared by the next success, so the regular loaders serve here too.
-  useBackgroundRefresh(() => Promise.all([loadOverview(), loadAdapters(), loadPlugins()]))
+  useBackgroundRefresh(loadOverview)
+  useBackgroundRefresh(() => Promise.all([loadAdapters(), loadPlugins()]), 2_000)
 
   return {
     greeting,

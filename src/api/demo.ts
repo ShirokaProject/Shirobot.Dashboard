@@ -569,6 +569,11 @@ for (const { owner, ...entry } of [
 
 const demoPendingGithubInstalls = new Map<string, PluginUploadParsedResponse>()
 
+const demoMigrationFiles = ['adapters/OneBot', 'plugins/Echo', 'plugins/Admin', 'plugins/Schedule'].flatMap((folder, i) =>
+  ['config.toml', 'main.dll', 'data/db', 'data/items.json', 'assets/icon.png', 'README.md'].map((name, n) => ({
+    path: folder + '/' + name, bytes: i ? 267165 + Number(n < 2) : 246666 + Number(n < 4)
+  })))
+
 const demoDataMigrationSummary: {
   config: { exists: boolean; bytes: number }
   adapters: { files: number; bytes: number; items: string[] }
@@ -1306,7 +1311,7 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
   }
 
   if (method === 'GET' && pathname === '/api/v1/system/data/summary') {
-    return clone(demoDataMigrationSummary) as T
+    return clone({ ...demoDataMigrationSummary, entries: demoMigrationFiles }) as T
   }
 
   if (method === 'POST' && pathname === '/api/v1/system/data/import/upload') {
@@ -1321,6 +1326,7 @@ export async function getDemoApiResponse<T>(path: string, init?: RequestInit): P
         exported_at: new Date().toISOString()
       },
       contents: {
+        entries: demoMigrationFiles,
         has_config: true,
         has_adapters: true,
         has_plugins: true,

@@ -1,5 +1,6 @@
+import { createStatusCache } from '../../features/hostState/statusCache'
 import { attachDeviceHeaders, captureDeviceToken } from '../../auth/device'
-import { getDashboardSession, getSessionBaseUrl, isDemoMode } from '../../auth/session'
+import { getDashboardSession, getSessionBaseUrl, isDemoMode, sessionRevision } from '../../auth/session'
 import { ApiError } from './errors'
 
 export { ApiError, describeUnhandledError, getApiErrorMessage } from './errors'
@@ -50,6 +51,8 @@ async function readResponseBody(response: Response) {
 }
 
 // Requests that change the host and have not finished; background refreshes wait for them.
+const statusCache = createStatusCache()
+const statusPaths = new Set(['/api/v1/plugins/list', '/api/v1/adapters', '/api/v1/adapter-packages', '/api/v1/adapter'])
 let pendingHostChanges = 0
 
 /** Whether a request that changes the host is still running. */
@@ -60,11 +63,17 @@ export function hasPendingHostChange() {
 export async function apiRequest<T>(path: string, init?: RequestInit): Promise<T> {
   const method = init?.method?.toUpperCase() ?? 'GET'
   const changesHost = method !== 'GET' && method !== 'HEAD'
+  if (!init && statusPaths.has(path)) {
+    return statusCache.read(sessionRevision, path, () => performRequest<T>(path))
+  }
   if (changesHost) pendingHostChanges++
   try {
     return await performRequest<T>(path, init)
   } finally {
-    if (changesHost) pendingHostChanges--
+    if (changesHost) {
+      pendingHostChanges--
+      statusCache.clear()
+    }
     if (typeof window !== 'undefined' && changesHost) {
       window.dispatchEvent(new Event(HOST_STATE_CHANGED_EVENT))
     }

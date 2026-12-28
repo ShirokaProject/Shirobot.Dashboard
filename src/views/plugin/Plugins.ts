@@ -117,7 +117,8 @@ export function usePluginsPage() {
     try {
       const plugins = await getInstalledPlugins()
       installedPlugins.value = plugins.map(plugin => ({ ...plugin }))
-      selectedPlugin.value = installedPlugins.value.find(plugin => plugin.id === preferredPluginId) ?? installedPlugins.value[0] ?? null
+      const selectedId = background ? selectedPlugin.value?.id : preferredPluginId
+      selectedPlugin.value = installedPlugins.value.find(plugin => plugin.id === selectedId) ?? installedPlugins.value[0] ?? null
       loadError.value = ''
     } catch (error) {
       // A failed background refresh keeps the list; the next one retries.
@@ -369,7 +370,7 @@ export function usePluginsPage() {
     void loadInstalledPlugins()
   })
 
-  useBackgroundRefresh(() => loadInstalledPlugins(selectedPlugin.value?.id, true))
+  useBackgroundRefresh(() => loadInstalledPlugins(selectedPlugin.value?.id, true), 2_000)
 
   watch(
     () => route.query.upload,

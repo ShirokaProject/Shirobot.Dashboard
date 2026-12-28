@@ -357,11 +357,6 @@ function packageMenuItems(group: PackageGroup): SplitMenuItem[] {
     items.push({ key: 'reload', label: '重载程序集', icon: 'refresh' })
   }
   items.push({
-    key: 'toggle',
-    label: isExpanded(pkg.id) ? '收起实例列表' : '展开实例列表',
-    icon: 'expand_more'
-  })
-  items.push({
     key: 'remove',
     label: '删除适配器包',
     icon: 'delete',
@@ -376,21 +371,18 @@ function onPackageMenuSelect(pkg: AdapterStatus, key: string) {
   if (key === 'detail') emit('openPackage', pkg)
   else if (key === 'update' && group?.update) emit('prepareUpdate', group.update)
   else if (key === 'reload') emit('runPackage', pkg.id, 'reload')
-  else if (key === 'toggle') toggleExpand(pkg.id)
   else if (key === 'remove') emit('removePackage', pkg.id)
 }
 
 function instanceMenuItems(adapter: AdapterStatus): SplitMenuItem[] {
   return [
-    { key: 'toggle', label: adapter.loaded ? '停止实例' : '启动实例', icon: adapter.loaded ? 'pause' : 'play_arrow' },
     { key: 'reload', label: '重载实例', icon: 'refresh', disabled: !adapter.loaded },
     { key: 'delete', label: '删除实例', icon: 'delete', danger: true, dividerBefore: true }
   ]
 }
 
 function onInstanceMenuSelect(adapter: AdapterStatus, key: string) {
-  if (key === 'toggle') emit('runInstance', adapter.id, adapter.loaded ? 'stop' : 'start')
-  else if (key === 'reload') emit('runInstance', adapter.id, 'reload')
+  if (key === 'reload') emit('runInstance', adapter.id, 'reload')
   else if (key === 'delete') emit('runInstance', adapter.id, 'delete')
 }
 </script>

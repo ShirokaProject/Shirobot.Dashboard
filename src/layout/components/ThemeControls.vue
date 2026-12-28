@@ -1,5 +1,5 @@
 <template>
-  <div ref="controlsRoot" class="top-actions" :class="{ 'in-drawer': placement === 'bottom-left', 'with-label': showLabel }">
+  <div ref="controlsRoot" class="top-actions" @keydown.esc="closeAppearancePanel" :class="{ 'in-drawer': placement === 'bottom-left', 'with-label': showLabel }">
     <div class="expand-control">
       <button
         type="button"
@@ -29,11 +29,11 @@
           :class="{ 'is-bottom-left': placement === 'bottom-left' }"
           @mouseleave="restoreAppearance"
         >
-          <section class="appearance-mode-section">
+          <section class="appearance-section">
             <div class="appearance-section-head">
               <span>外观模式</span>
             </div>
-            <ThemeModeSwitch :collapsed="false" />
+            <ThemeModeSwitch />
           </section>
           <section v-if="themes.length > 1" class="appearance-section">
             <div class="appearance-section-head">
@@ -45,6 +45,7 @@
                 :key="theme.key"
                 type="button"
                 class="theme-option"
+                :aria-pressed="activeColor === theme.key"
                 :class="[{ active: activeColor === theme.key }, theme.key]"
                 @pointerenter="previewColor(theme.key)"
                 @focus="previewColor(theme.key)"
@@ -136,16 +137,6 @@ onBeforeUnmount(() => {
   gap: var(--md-space-3);
 }
 
-.appearance-mode-section {
-  display: grid;
-  gap: var(--md-space-2);
-  padding: var(--md-space-2) var(--md-space-3) 0;
-}
-
-.appearance-mode-section :deep(.mode-switch) {
-  width: 100%;
-}
-
 .expand-control {
   position: relative;
 }
@@ -197,8 +188,30 @@ onBeforeUnmount(() => {
 }
 
 .appearance-trigger-label {
-  color: var(--md-sys-color-on-surface-variant);
+  color: inherit;
   white-space: nowrap;
+}
+
+.top-action-icon[aria-expanded="true"] {
+  background: var(--md-sys-color-secondary-container);
+  color: var(--md-sys-color-on-secondary-container);
+  font-weight: 600;
+}
+
+.top-action-icon.has-label::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(2px) rotate(225deg);
+  transition: transform 160ms var(--app-ease-out);
+}
+
+.top-action-icon.has-label[aria-expanded="true"]::after {
+  transform: translateY(-2px) rotate(45deg);
 }
 
 .top-actions.in-drawer {
@@ -255,6 +268,11 @@ onBeforeUnmount(() => {
   transform: translateY(-6px) scale(0.98);
 }
 
+.is-bottom-left.expand-panel-fade-enter-from,
+.is-bottom-left.expand-panel-fade-leave-to {
+  transform: translateY(6px) scale(0.98);
+}
+
 .expand-panel-fade-enter-to,
 .expand-panel-fade-leave-from {
   opacity: 1;
@@ -263,16 +281,15 @@ onBeforeUnmount(() => {
 }
 
 .appearance-panel {
-  width: min(82vw, 380px);
+  width: min(82vw, 360px);
+  padding: var(--md-space-5) var(--md-space-5) var(--md-space-3);
   flex-direction: column;
   gap: var(--md-space-4);
 }
 
 .appearance-section {
   display: grid;
-  gap: var(--md-space-3);
-  padding: var(--md-space-3);
-  border-radius: var(--md-sys-shape-corner-large);
+  gap: var(--md-space-2);
 }
 
 .appearance-section-head {
@@ -300,7 +317,7 @@ onBeforeUnmount(() => {
 
 .theme-option {
   min-width: 0;
-  min-height: 64px;
+  min-height: 50px;
   display: grid;
   align-items: center;
   gap: var(--md-space-2);
@@ -316,7 +333,7 @@ onBeforeUnmount(() => {
 }
 
 .theme-option {
-  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-columns: 24px minmax(0, 1fr);
 }
 
 .theme-option:hover {
@@ -326,11 +343,12 @@ onBeforeUnmount(() => {
 .theme-option.active {
   background: var(--md-sys-color-secondary-container);
   color: var(--md-sys-color-on-secondary-container);
+  border-color: var(--md-sys-color-outline);
 }
 
 .theme-swatch {
-  width: 30px;
-  height: 30px;
+  width: 24px;
+  height: 24px;
   border-radius: var(--md-sys-shape-corner-full);
   background: var(--md-sys-color-primary);
 }
@@ -344,9 +362,9 @@ onBeforeUnmount(() => {
 }
 
 .appearance-more {
-  display: block;
-  padding: var(--md-space-2) var(--md-space-3);
-  border-top: 1px solid var(--md-sys-color-outline-variant);
+  align-self: flex-end;
+  padding: var(--md-space-2) var(--md-space-1);
+  margin-top: -4px;
   color: var(--app-action-text);
   font: var(--md-sys-typescale-label-medium);
   text-align: right;
@@ -356,6 +374,45 @@ onBeforeUnmount(() => {
 .appearance-more:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
+}
+
+/* Align the popover with the drawer items, even when the rail is collapsed. */
+.in-drawer .appearance-panel {
+  width: 224px;
+  max-height: calc(100dvh - 84px);
+  overflow-y: auto;
+  padding: var(--md-space-4) var(--md-space-3) var(--md-space-2);
+  gap: var(--md-space-3);
+  box-shadow: var(--md-sys-elevation-soft);
+  border: 1px solid var(--app-card-outline);
+}
+
+.in-drawer .appearance-section-head span {
+  font: var(--md-sys-typescale-label-medium);
+  color: var(--app-text-muted);
+}
+
+.in-drawer .theme-option {
+  min-height: 40px;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+  padding: var(--md-space-2);
+  border-radius: var(--md-sys-shape-corner-medium);
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.in-drawer .theme-option.active {
+  border-color: transparent;
+}
+
+.in-drawer .theme-swatch {
+  width: 16px;
+  height: 16px;
+}
+
+.in-drawer .appearance-more {
+  align-self: center;
+  color: var(--md-sys-color-on-surface-variant);
 }
 
 @media (max-width: 599px) {
@@ -369,8 +426,6 @@ onBeforeUnmount(() => {
     overflow-y: auto;
   }
 
-  .theme-grid {
-    grid-template-columns: 1fr;
-  }
+
 }
 </style>

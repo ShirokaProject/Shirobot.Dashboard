@@ -300,11 +300,17 @@ onBeforeUnmount(() => {
 @media (min-width: 840px) {
   .session-chip {
     max-width: min(42vw, 420px);
-    height: 38px;
+    height: 40px;
     grid-template-columns: 8px minmax(0, 1fr) 9px;
     gap: 9px;
-    padding-inline: var(--md-space-4);
-    border: 0;
+    padding-inline: var(--md-space-5);
+    border-color: var(--app-card-outline);
+    background: var(--app-card);
+  }
+
+  .session-chip:hover,
+  .session-chip[aria-expanded="true"] {
+    background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), var(--app-card));
   }
 
   .session-chip::after {

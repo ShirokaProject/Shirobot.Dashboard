@@ -13,7 +13,19 @@ export default defineConfig(({ mode }) => {
   return {
     // Served by Shirobot under /dashboard/; the Pages build overrides it with the repo sub-path
     base: process.env.VITE_BASE ?? '/dashboard/',
-    plugins: [vue()],
+    plugins: [
+      vue(),
+      {
+        name: 'vue-external-style-scope',
+        apply: 'serve',
+        // After a restart the browser can reuse a cached SFC and request its CSS
+        // before plugin-vue has rebuilt its descriptor cache. Supply its fallback id.
+        transform(code, id) {
+          if (!id.endsWith('.vue') || !code.includes('type=style')) return
+          return code.replace(/(\?vue&type=style&index=\d+&src=([a-f0-9]+)&scoped=\2)(?=&)/g, '$1&id=$2')
+        }
+      }
+    ],
     define: {
       __DASHBOARD_VERSION__: JSON.stringify(pkg.version)
     },

@@ -5,7 +5,7 @@
       <el-select :id="categoryId" class="category-select" :model-value="view" aria-label="配置分类"
         @update:model-value="emit('update:view', $event)">
         <el-option-group v-if="groups.length" label="配置">
-          <el-option v-for="group in groups" :key="group.key" :value="group.key" :label="`${group.label} · ${group.fields.length} 项`" />
+          <el-option v-for="group in groups" :key="group.key" :value="group.key" :label="group.label" />
         </el-option-group>
         <el-option-group v-if="pages.length" label="插件页面">
           <el-option v-for="page in pages" :key="page.id" :value="pluginPageView(page.id)" :label="page.title" />
@@ -19,8 +19,8 @@
       <span v-if="pagesLoading" class="nav-note" role="status">插件页面加载中…</span>
       <template v-else-if="pagesError"><span class="nav-note error" role="alert">{{ pagesError }}</span><button type="button" class="md-button text compact" @click="emit('retry-pages')">重试</button></template>
     </div>
-    <div v-indicator class="desktop-nav">
-    <section v-if="groups.length" class="nav-section" aria-label="配置分组">
+    <div class="desktop-nav">
+    <ConfigNavGroup v-if="groups.length" class="nav-section" aria-label="配置分组">
       <span class="nav-section-label">配置</span>
     <button
       v-for="group in groups"
@@ -32,20 +32,19 @@
       @click="emit('update:view', group.key)"
     >
       <span>{{ group.label }}</span>
-      <small>{{ group.fields.length }}</small>
     </button>
-    </section>
+    </ConfigNavGroup>
     <hr v-if="groups.length && (pages.length || pagesLoading || pagesError)" />
-    <section v-if="pages.length || pagesLoading || pagesError" class="nav-section" aria-label="插件页面">
+    <ConfigNavGroup v-if="pages.length || pagesLoading || pagesError" class="nav-section" aria-label="插件页面">
       <span class="nav-section-label">插件页面</span>
       <span v-if="pagesLoading" class="nav-note" role="status">加载中…</span>
       <template v-else-if="pagesError"><span class="nav-note error" role="alert">{{ pagesError }}</span><button type="button" class="md-button text compact" @click="emit('retry-pages')">重试</button></template>
       <button v-for="page in pages" :key="page.id" type="button" class="nav-pill"
         :class="{ selected: view === pluginPageView(page.id) }" :aria-current="view === pluginPageView(page.id) ? 'true' : undefined"
         @click="emit('update:view', pluginPageView(page.id))"><span>{{ page.title }}</span><MdIcon :name="page.icon || 'dashboard'" /></button>
-    </section>
+    </ConfigNavGroup>
     <hr v-if="(groups.length || pages.length || pagesLoading || pagesError) && (showRoutes || showInstance || showListeners)" />
-    <section v-if="showRoutes || showInstance || showListeners" class="nav-section" aria-label="路由与监听">
+    <ConfigNavGroup v-if="showRoutes || showInstance || showListeners" class="nav-section" aria-label="路由与监听">
       <span class="nav-section-label">{{ showInstance ? '实例与路由' : '路由与监听' }}</span>
     <button
       v-if="showInstance"
@@ -80,13 +79,13 @@
       <span>监听</span>
       <MdIcon name="hearing" />
     </button>
-    </section>
+    </ConfigNavGroup>
     </div>
   </nav>
 </template>
 
 <script setup lang="ts">
-import { vIndicator } from '../../../features/motion'
+import ConfigNavGroup from '../../../components/ConfigNavGroup.vue'
 import { useId } from 'vue'
 import MdIcon from '../../../components/MdIcon.vue'
 import type { PluginPage } from '../../../api'
@@ -141,16 +140,6 @@ const categoryId = useId()
 
 .nav-pill:hover {
   background: color-mix(in srgb, var(--md-sys-color-on-surface) var(--md-sys-state-hover-opacity), transparent);
-}
-
-.nav-pill.selected {
-  background: var(--md-sys-color-secondary-container);
-  color: var(--md-sys-color-on-secondary-container);
-}
-
-.nav-pill small {
-  color: var(--md-sys-color-on-surface-variant);
-  font: var(--md-sys-typescale-label-small);
 }
 
 .nav-pill .md-icon {

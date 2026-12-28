@@ -92,11 +92,12 @@
               <div class="rail-instance" :class="{ offline: !adapter.loaded }">
                 <span class="instance-avatar-wrap" aria-hidden="true">
                   <img
-                    v-if="showImage(accountFor(adapter.id)?.avatar)"
-                    :src="accountFor(adapter.id)!.avatar!"
+                    v-if="accountAvatar(adapter.id)"
+                    :src="accountAvatar(adapter.id)!"
                     :alt="accountFor(adapter.id)?.name || adapter.name"
+                    referrerpolicy="no-referrer"
                     class="instance-avatar"
-                    @error="markFailed(accountFor(adapter.id)!.avatar!)"
+                    @error="markFailed(accountAvatar(adapter.id)!)"
                   />
                   <span
                     v-else-if="accountFor(adapter.id)"
@@ -180,6 +181,7 @@ import { FOLD_CHEVRON_TRANSITION, FOLD_VARIANTS, PILL_FADE_VARIANTS } from '../.
 export interface RailAccountItem {
   name: string
   tag: string
+  fallbackAvatar?: string | null
   avatar?: string | null
 }
 
@@ -217,6 +219,11 @@ const failedImages = reactive(new Set<string>())
 
 function accountFor(adapterId: string) {
   return props.accountsByAdapter[adapterId] ?? null
+}
+
+function accountAvatar(adapterId: string) {
+  const account = accountFor(adapterId)
+  return [account?.avatar, account?.fallbackAvatar].find(url => showImage(url))
 }
 
 function groupsFor(adapterId: string) {

@@ -2,101 +2,78 @@
   <div class="inline-cfg" :class="{ 'has-sidebar': showSidebar }">
     <aside v-if="showSidebar" class="inline-cfg-side" aria-label="配置分组">
       <div v-if="hasNavContent" class="inline-cfg-side-scroll">
-        <LayoutGroup :id="`inline-cfg-tabs-${target}-${pluginId}`">
-          <div class="inline-cfg-sections">
-            <div v-if="state.groups.value.length" class="inline-cfg-section">
-              <p class="inline-cfg-side-label">配置</p>
-              <div class="inline-cfg-tabs" role="tablist" aria-label="配置分组" aria-orientation="vertical">
-                <button
-                  v-for="group in state.groups.value"
-                  :key="group.key"
-                  type="button"
-                  role="tab"
-                  class="inline-cfg-tab"
-                  :class="{ active: !rawMode && activeView === group.key }"
-                  :aria-selected="!rawMode && activeView === group.key"
-                  @click="selectView(group.key)"
-                >
-                  <motion.span
-                    v-if="!rawMode && activeView === group.key"
-                    :layout-id="`inline-cfg-tab-pill-${target}-${pluginId}`"
-                    class="inline-cfg-tab-thumb"
-                    :transition="SPRING_PILL"
-                    aria-hidden="true"
-                  />
-                  <span class="inline-cfg-tab-inner">
-                    <span class="inline-cfg-tab-label">{{ group.label }}</span>
-                    <span class="inline-cfg-tab-count mono">{{ group.fields.length }}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div
-              v-if="pageNavigation.pages.value.length || pageNavigation.loading.value || pageNavigation.error.value"
-              class="inline-cfg-section"
-            >
-              <p class="inline-cfg-side-label">{{ target === 'adapter' ? '扩展页面' : '插件页面' }}</p>
-              <p v-if="pageNavigation.loading.value" class="inline-cfg-side-note">页面加载中…</p>
-              <div v-else-if="pageNavigation.error.value" class="inline-cfg-side-note is-error">
-                <span>{{ pageNavigation.error.value }}</span>
-                <button type="button" class="md-button text compact" @click="pageNavigation.load">重试</button>
-              </div>
-              <div v-else class="inline-cfg-tabs" role="tablist" aria-label="自定义页面" aria-orientation="vertical">
-                <button
-                  v-for="page in pageNavigation.pages.value"
-                  :key="page.id"
-                  type="button"
-                  role="tab"
-                  class="inline-cfg-tab"
-                  :class="{ active: !rawMode && activeView === pluginPageView(page.id) }"
-                  :aria-selected="!rawMode && activeView === pluginPageView(page.id)"
-                  @click="selectView(pluginPageView(page.id))"
-                >
-                  <motion.span
-                    v-if="!rawMode && activeView === pluginPageView(page.id)"
-                    :layout-id="`inline-cfg-tab-pill-${target}-${pluginId}`"
-                    class="inline-cfg-tab-thumb"
-                    :transition="SPRING_PILL"
-                    aria-hidden="true"
-                  />
-                  <span class="inline-cfg-tab-inner">
-                    <MdIcon :name="pageNavIcon(page.icon)" class="inline-cfg-tab-icon" />
-                    <span class="inline-cfg-tab-label">{{ page.title }}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
-
-            <div v-if="metaNavItems.length" class="inline-cfg-section">
-              <p class="inline-cfg-side-label">{{ target === 'adapter' ? '实例与路由' : '路由与监听' }}</p>
-              <div class="inline-cfg-tabs" role="tablist" aria-label="实例与路由" aria-orientation="vertical">
-                <button
-                  v-for="item in metaNavItems"
-                  :key="item.key"
-                  type="button"
-                  role="tab"
-                  class="inline-cfg-tab"
-                  :class="{ active: !rawMode && activeView === item.key }"
-                  :aria-selected="!rawMode && activeView === item.key"
-                  @click="selectView(item.key)"
-                >
-                  <motion.span
-                    v-if="!rawMode && activeView === item.key"
-                    :layout-id="`inline-cfg-tab-pill-${target}-${pluginId}`"
-                    class="inline-cfg-tab-thumb"
-                    :transition="SPRING_PILL"
-                    aria-hidden="true"
-                  />
-                  <span class="inline-cfg-tab-inner">
-                    <MdIcon :name="item.icon" class="inline-cfg-tab-icon" />
-                    <span class="inline-cfg-tab-label">{{ item.label }}</span>
-                  </span>
-                </button>
-              </div>
-            </div>
+        <!-- Scope the sliding highlight to each tab list so it never crosses a section heading. -->
+        <div class="inline-cfg-sections">
+          <div v-if="state.groups.value.length" class="inline-cfg-section">
+            <p class="inline-cfg-side-label">配置</p>
+            <ConfigNavGroup class="inline-cfg-tabs" role="tablist" aria-label="配置分组" aria-orientation="vertical">
+              <button
+                v-for="group in state.groups.value"
+                :key="group.key"
+                type="button"
+                role="tab"
+                class="inline-cfg-tab"
+                :class="{ active: !rawMode && activeView === group.key }"
+                :aria-selected="!rawMode && activeView === group.key"
+                @click="selectView(group.key)"
+              >
+                <span class="inline-cfg-tab-inner">
+                  <span class="inline-cfg-tab-label">{{ group.label }}</span>
+                </span>
+              </button>
+            </ConfigNavGroup>
           </div>
-        </LayoutGroup>
+
+          <div
+            v-if="pageNavigation.pages.value.length || pageNavigation.loading.value || pageNavigation.error.value"
+            class="inline-cfg-section"
+          >
+            <p class="inline-cfg-side-label">{{ target === 'adapter' ? '扩展页面' : '插件页面' }}</p>
+            <p v-if="pageNavigation.loading.value" class="inline-cfg-side-note">页面加载中…</p>
+            <div v-else-if="pageNavigation.error.value" class="inline-cfg-side-note is-error">
+              <span>{{ pageNavigation.error.value }}</span>
+              <button type="button" class="md-button text compact" @click="pageNavigation.load">重试</button>
+            </div>
+            <ConfigNavGroup v-else class="inline-cfg-tabs" role="tablist" aria-label="自定义页面" aria-orientation="vertical">
+              <button
+                v-for="page in pageNavigation.pages.value"
+                :key="page.id"
+                type="button"
+                role="tab"
+                class="inline-cfg-tab"
+                :class="{ active: !rawMode && activeView === pluginPageView(page.id) }"
+                :aria-selected="!rawMode && activeView === pluginPageView(page.id)"
+                @click="selectView(pluginPageView(page.id))"
+              >
+                <span class="inline-cfg-tab-inner">
+                  <MdIcon :name="pageNavIcon(page.icon)" class="inline-cfg-tab-icon" />
+                  <span class="inline-cfg-tab-label">{{ page.title }}</span>
+                </span>
+              </button>
+            </ConfigNavGroup>
+          </div>
+
+          <div v-if="metaNavItems.length" class="inline-cfg-section">
+            <p class="inline-cfg-side-label">{{ target === 'adapter' ? '实例与路由' : '路由与监听' }}</p>
+            <ConfigNavGroup class="inline-cfg-tabs" role="tablist" aria-label="实例与路由" aria-orientation="vertical">
+              <button
+                v-for="item in metaNavItems"
+                :key="item.key"
+                type="button"
+                role="tab"
+                class="inline-cfg-tab"
+                :class="{ active: !rawMode && activeView === item.key }"
+                :aria-selected="!rawMode && activeView === item.key"
+                @click="selectView(item.key)"
+              >
+                <span class="inline-cfg-tab-inner">
+                  <MdIcon :name="item.icon" class="inline-cfg-tab-icon" />
+                  <span class="inline-cfg-tab-label">{{ item.label }}</span>
+                </span>
+              </button>
+            </ConfigNavGroup>
+          </div>
+        </div>
       </div>
       <div v-else class="inline-cfg-title">
         <span class="inline-cfg-icon" aria-hidden="true"><MdIcon :name="rawMode ? 'code' : 'settings'" /></span>
@@ -143,7 +120,7 @@
       </div>
       <p v-else-if="state.loadError.value" class="inline-cfg-note error">{{ state.loadError.value }}</p>
       <p v-else-if="state.loading.value" class="inline-cfg-note">正在读取配置…</p>
-      <div v-else class="inline-cfg-body" :class="{ 'is-page': Boolean(activePage) }">
+      <div v-else ref="viewBody" class="inline-cfg-body" :class="{ 'is-page': Boolean(activePage) }">
         <PluginPagePanel
           v-if="activePage"
           :key="`${target}:${pluginId}:${activePage.id}`"
@@ -187,11 +164,10 @@
 
 <script setup lang="ts">
 import { computed, ref, toRef, watch } from 'vue'
-import { LayoutGroup, motion } from 'motion-v'
+import ConfigNavGroup from '../../../components/ConfigNavGroup.vue'
 import { ElMessage } from 'element-plus'
 import { getApiErrorMessage, updateAdapterInstance } from '../../../api'
 import MdIcon from '../../../components/MdIcon.vue'
-import { SPRING_PILL } from '../../../features/motionPresets'
 import {
   INSTANCE_VIEW,
   LISTENERS_VIEW,
@@ -273,6 +249,39 @@ const activePage = computed(() => selectedPluginPage(pageNavigation.pages.value,
 const showSidebar = computed(() =>
   hasNavContent.value || (!activePage.value && (state.rawConfigAvailable.value || rawMode.value)))
 const dirty = computed(() => rawMode.value ? raw.dirty.value : state.dirty.value || instanceDirty.value)
+
+function canToggle(starting: boolean) {
+  if (state.saving.value || raw.saving.value || instanceSaving.value) {
+    ElMessage.info('正在保存配置，请稍后再试')
+    return false
+  }
+  if (starting && dirty.value) {
+    ElMessage.warning('请先保存配置，再尝试启动')
+    return false
+  }
+  return true
+}
+
+defineExpose({ canToggle })
+
+const viewBody = ref<HTMLElement | null>(null)
+
+// Animate the new content in place so the scroll area, footer and draft state stay intact.
+watch(activeView, (view, previous, onCleanup) => {
+  const body = viewBody.value
+  if (!body || !previous || !view) return
+  body.scrollTop = 0
+  const content = body.firstElementChild
+  if (!content || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+  const index = (key: string) => navItems.value.findIndex(item => item.key === key)
+  const offset = index(view) > index(previous) ? 8 : -8
+  const animation = content.animate([
+    { opacity: 0, transform: `translateY(${offset}px)` },
+    { opacity: 1, transform: 'translateY(0)' }
+  ], { duration: 200, easing: 'cubic-bezier(0.2, 0, 0, 1)' })
+  onCleanup(() => animation.cancel())
+}, { flush: 'post' })
 
 function selectView(view: string) {
   rawMode.value = false
@@ -503,19 +512,6 @@ async function handleSave() {
   }
 }
 
-.inline-cfg-tab.active {
-  color: var(--md-sys-color-on-secondary-container);
-  font-weight: 600;
-}
-
-.inline-cfg-tab-thumb {
-  position: absolute;
-  inset: 0;
-  border-radius: var(--md-sys-shape-corner-full);
-  background: var(--md-sys-color-secondary-container);
-  pointer-events: none;
-}
-
 .inline-cfg-tab-inner {
   position: relative;
   z-index: 1;
@@ -536,13 +532,6 @@ async function handleSave() {
   flex: 1;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.inline-cfg-tab-count {
-  flex: 0 0 auto;
-  font-size: 11px;
-  opacity: 0.65;
-  font-variant-numeric: tabular-nums;
 }
 
 .inline-cfg-body.is-page {
@@ -661,6 +650,10 @@ async function handleSave() {
   }
 
   .inline-cfg-tabs {
+    --nav-highlight-bg: var(--md-sys-color-surface-bright);
+    --nav-highlight-shadow: var(--md-sys-elevation-soft);
+    --nav-highlight-text: var(--md-sys-color-on-surface);
+
     display: flex;
     flex-direction: row;
     flex-wrap: nowrap;
@@ -679,15 +672,6 @@ async function handleSave() {
     width: auto;
     height: 28px;
     padding: 0 12px;
-  }
-
-  .inline-cfg-tab.active {
-    color: var(--md-sys-color-on-surface);
-  }
-
-  .inline-cfg-tab-thumb {
-    background: var(--md-sys-color-surface-bright);
-    box-shadow: var(--md-sys-elevation-soft);
   }
 
   .inline-cfg-side-foot {

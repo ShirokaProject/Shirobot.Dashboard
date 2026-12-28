@@ -8,7 +8,7 @@
     append-to-body
     @update:model-value="emit('update:visible', Boolean($event))"
   >
-    <div v-swap="swapKey" class="dialog-shell">
+    <div ref="shell" v-swap="swapKey" class="dialog-shell">
       <header class="dialog-header">
         <div v-if="detailKind === 'installed' && installedPlugin" class="dialog-head-info">
           <span
@@ -44,6 +44,14 @@
         <span v-else></span>
 
         <div class="dialog-head-actions">
+          <el-switch
+            v-if="detailKind === 'installed' && installedPlugin"
+            :model-value="installedPlugin.status === 'enabled'"
+            :disabled="isToggleLocked(installedPlugin) || Boolean(preparingPluginId)"
+            :aria-label="installedPlugin.status === 'enabled' ? '停用插件' : '启用插件'"
+            :before-change="() => configEditor?.canToggle(installedPlugin!.status !== 'enabled') ?? true"
+            @change="(value: string | number | boolean) => emit('toggle', installedPlugin!, Boolean(value))"
+          />
           <div v-if="detailKind === 'installed' && installedPlugin" class="dialog-mode-tabs" role="tablist" aria-label="切换视图">
             <button
               type="button"
@@ -71,6 +79,7 @@
       <template v-if="detailKind === 'installed' && installedPlugin">
         <div v-if="detailMode === 'config'" class="dialog-config-body" aria-label="插件配置">
           <InlinePluginConfig
+            ref="configEditor"
             :key="installedPlugin.id"
             :plugin-id="installedPlugin.id"
             :plugin-name="installedPlugin.name"
@@ -142,6 +151,8 @@
 </template>
 
 <script setup lang="ts">
+import { useTemplateRef } from 'vue'
+import { useDetailTransition } from '../../../components/hub/useDetailTransition'
 import type { MarketplacePlugin, PluginActionDefinition } from '../../../api'
 import MdIcon from '../../../components/MdIcon.vue'
 import { vSwap } from '../../../features/motion'
@@ -150,7 +161,7 @@ import InlinePluginConfig from './InlinePluginConfig.vue'
 import InstalledDetail from './InstalledDetail.vue'
 import MarketDetail from './MarketDetail.vue'
 
-defineProps<{
+const props = defineProps<{
   visible: boolean
   detailKind: 'installed' | 'market'
   detailMode: 'config' | 'detail'
@@ -179,10 +190,14 @@ defineProps<{
   formatCompatibility: (plugin: MarketplacePlugin) => string
 }>()
 
+useDetailTransition(props)
+const configEditor = useTemplateRef<InstanceType<typeof InlinePluginConfig>>('configEditor')
+
 const emit = defineEmits<{
   'update:visible': [value: boolean]
   'update:detailMode': [value: 'config' | 'detail']
   executeAction: [plugin: Plugin, action: PluginActionDefinition]
+  toggle: [plugin: Plugin, enabled: boolean]
   retry: [plugin: Plugin]
   update: [plugin: Plugin]
   delete: [plugin: Plugin]

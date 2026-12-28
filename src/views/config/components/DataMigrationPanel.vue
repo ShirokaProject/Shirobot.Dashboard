@@ -1,5 +1,10 @@
 <template>
   <div class="migration-panel">
+    <MigrationFilePicker v-if="picker && currentGroup" v-model="pickerOpen"
+      :title="`${picker.importing ? '迁入' : '迁出'} · 选择${names[picker.scope]}文件`"
+      :scope="picker.scope" :files="currentGroup.files"
+      :initial="!picker.importing && !exportScope[picker.scope] ? [] : currentGroup.paths"
+      @apply="applySelection" />
     <div v-if="summaryError" class="migration-notice error">
       <MdIcon name="error" class="notice-icon error" />
       <div class="notice-copy">
@@ -41,7 +46,11 @@
           <p>将主程序配置、适配器与插件目录打包为 .zip 下载，自动排除 .shirobot/native、.update、.tmp 等可重建缓存与临时文件。</p>
         </div>
         <span v-if="summary && !loadingSummary" class="card-badge">
-          {{ summary.total_files }} 个文件 · {{ formatBytes(summary.total_bytes) }}
+          <template v-if="summary.entries">
+            {{ outgoing.count + Number(exportScope.config && summary.config.exists) }} 个文件 ·
+            {{ formatBytes(outgoing.bytes + (exportScope.config ? summary.config.bytes : 0)) }}
+          </template>
+          <template v-else>{{ summary.total_files }} 个文件 · {{ formatBytes(summary.total_bytes) }}</template>
         </span>
       </header>
 
@@ -57,32 +66,25 @@
           <el-switch v-model="exportScope.config" :disabled="exporting || (summary !== null && !summary.config.exists)" />
         </div>
 
-        <div class="migration-row">
+        <div v-for="scope in scopes" :key="scope" class="migration-row">
           <div class="row-copy">
-            <strong>适配器目录 <code>adapters/</code></strong>
-            <p v-if="summary">
-              {{ summary.adapters.files }} 个文件 · {{ formatBytes(summary.adapters.bytes) }}
-              <template v-if="summary.adapters.items.length">
-                · 包含 {{ summary.adapters.items.join('、') }}
-              </template>
+            <strong>{{ names[scope] }}目录 <code>{{ scope }}/</code></strong>
+            <p v-if="outgoing[scope].partial">
+              已选 {{ outgoing[scope].paths.length }} / {{ outgoing[scope].files.length }} 个文件 · {{ formatBytes(outgoing[scope].bytes) }}
+            </p>
+            <p v-else-if="summary">
+              {{ summary.entries ? outgoing[scope].files.length : summary[scope].files }} 个文件 · {{ formatBytes(summary[scope].bytes) }}
+              <template v-if="summary[scope].items.length"> · 包含 {{ formatItemList(summary[scope].items) }}</template>
             </p>
             <p v-else>正在统计…</p>
           </div>
-          <el-switch v-model="exportScope.adapters" :disabled="exporting" />
-        </div>
-
-        <div class="migration-row">
-          <div class="row-copy">
-            <strong>插件目录 <code>plugins/</code></strong>
-            <p v-if="summary">
-              {{ summary.plugins.files }} 个文件 · {{ formatBytes(summary.plugins.bytes) }}
-              <template v-if="summary.plugins.items.length">
-                · 包含 {{ formatItemList(summary.plugins.items) }}
-              </template>
-            </p>
-            <p v-else>正在统计…</p>
+          <div class="scope-actions">
+            <button v-if="outgoing[scope].files.length" type="button" class="md-button outlined compact"
+              :disabled="exporting" @click="picker = { scope, importing: false }">
+              <MdIcon name="folder" />选择文件
+            </button>
+            <el-switch v-model="exportScope[scope]" :aria-label="`迁出${names[scope]}`" :disabled="exporting" />
           </div>
-          <el-switch v-model="exportScope.plugins" :disabled="exporting" />
         </div>
       </div>
 
@@ -159,33 +161,21 @@
             <dt>主程序配置</dt>
             <dd>{{ preview.contents.has_config ? '包含 config.toml' : '不包含' }}</dd>
           </div>
-          <div>
-            <dt>适配器目录</dt>
-            <dd>
-              <template v-if="preview.contents.has_adapters">
-                {{ preview.contents.adapter_files }} 个文件
-                <span v-if="preview.contents.adapters.length" class="fact-sub">
-                  （{{ formatItemList(preview.contents.adapters) }}）
-                </span>
-              </template>
-              <template v-else>不包含</template>
+          <div v-for="scope in scopes" :key="scope">
+            <dt>{{ names[scope] }}目录</dt>
+            <dd v-if="incoming[scope].files.length">
+              已选 {{ incoming[scope].paths.length }} / {{ incoming[scope].files.length }} 个文件
+              <button type="button" class="md-button text compact" :disabled="confirming"
+                @click="picker = { scope, importing: true }">选择文件</button>
             </dd>
-          </div>
-          <div>
-            <dt>插件目录</dt>
-            <dd>
-              <template v-if="preview.contents.has_plugins">
-                {{ preview.contents.plugin_files }} 个文件
-                <span v-if="preview.contents.plugins.length" class="fact-sub">
-                  （{{ formatItemList(preview.contents.plugins) }}）
-                </span>
-              </template>
-              <template v-else>不包含</template>
+            <dd v-else>
+              {{ preview.contents.entries ? 0 : (scope === 'adapters' ? preview.contents.adapter_files : preview.contents.plugin_files) }} 个文件
+              <span v-if="preview.contents[scope].length" class="fact-sub">{{ formatItemList(preview.contents[scope]) }}</span>
             </dd>
           </div>
           <div>
             <dt>预计写入</dt>
-            <dd>共 {{ preview.contents.total_files }} 个文件 · 解压约 {{ formatBytes(preview.contents.total_bytes) }}</dd>
+            <dd>共 {{ preview.contents.entries ? incoming.count + preview.contents.config_files : preview.contents.total_files }} 个文件 · 解压约 {{ formatBytes(importBytes) }}</dd>
           </div>
         </dl>
 
@@ -193,7 +183,8 @@
           <div class="migration-row stacked">
             <div class="row-copy">
               <strong>导入方式</strong>
-              <p>只影响压缩包中实际包含的目录；不包含的目录不会被改动。</p>
+              <p v-if="mergeOnly">部分迁入仅合并同名文件，保留本机其他文件。</p>
+              <p v-else>只影响压缩包中实际包含的目录；不包含的目录不会被改动。</p>
             </div>
             <div class="mode-grid" role="radiogroup" aria-label="导入方式">
               <button
@@ -202,6 +193,7 @@
                 :class="{ selected: importMode === 'replace' }"
                 :aria-checked="importMode === 'replace'"
                 role="radio"
+                :disabled="mergeOnly"
                 @click="importMode = 'replace'"
               >
                 <strong>清空替换（replace）</strong>
@@ -251,7 +243,7 @@
           <button type="button" class="md-button tonal" :disabled="confirming" @click="cancelPreview">
             取消
           </button>
-          <button type="button" class="md-button filled" :disabled="confirming" @click="handleConfirmImport">
+          <button type="button" class="md-button filled" :disabled="confirming || (!preview.contents.has_config && incoming.selected?.length === 0)" @click="handleConfirmImport">
             <MdIcon :name="restartAfterImport ? 'restart_alt' : 'upload'" />
             {{ confirming ? '正在暂存…' : (restartAfterImport ? '确认迁入并重启' : '确认暂存迁移包') }}
           </button>
@@ -275,6 +267,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import MigrationFilePicker from './MigrationFilePicker.vue'
+import { selection, formatBytes, type Scope, type Picks } from './migrationFiles'
 import MdIcon from '../../../components/MdIcon.vue'
 import {
   confirmDataImport,
@@ -315,22 +309,36 @@ const importMode = ref<DataImportMode>('replace')
 const preserveApiConfig = ref(true)
 const restartAfterImport = ref(true)
 
+const scopes = ['adapters', 'plugins'] as const
+const names = { adapters: '适配器', plugins: '插件' }
+const exportingPicks = ref<Picks>({})
+const importingPicks = ref<Picks>({})
+const outgoing = computed(() => selection(summary.value?.entries, exportingPicks.value, exportScope))
+const incoming = computed(() => selection(preview.value?.contents.entries, importingPicks.value))
+const mergeOnly = computed(() => !!(preview.value?.contents.partial || incoming.value.selected))
+const importBytes = computed(() => {
+  const data = preview.value?.contents
+  return (data?.total_bytes ?? 0) - (data?.entries ?? []).reduce((n, f) => n + f.bytes, 0) + incoming.value.bytes
+})
+const picker = ref<{ scope: Scope; importing: boolean }>()
+const pickerOpen = computed({
+  get: () => !!picker.value,
+  set: (value: boolean) => { if (!value) picker.value = undefined }
+})
+const currentGroup = computed(() => picker.value && (picker.value.importing ? incoming : outgoing).value[picker.value.scope])
+function applySelection(paths: string[]) {
+  const { scope, importing } = picker.value!
+  const picks = importing ? importingPicks.value : exportingPicks.value
+  if (!importing) exportScope[scope] = paths.length > 0
+  if (paths.length === currentGroup.value!.files.length || (!importing && !paths.length)) delete picks[scope]
+  else picks[scope] = paths
+  if (importing && mergeOnly.value) importMode.value = 'merge'
+}
+
 const canExport = computed(() => {
   const hasConfig = exportScope.config && (summary.value?.config.exists ?? true)
-  return hasConfig || exportScope.adapters || exportScope.plugins
+  return hasConfig || (summary.value?.entries ? outgoing.value.count > 0 : exportScope.adapters || exportScope.plugins)
 })
-
-function formatBytes(bytes: number): string {
-  if (!Number.isFinite(bytes) || bytes < 0) return '0 B'
-  const units = ['B', 'KiB', 'MiB', 'GiB']
-  let value = bytes
-  let unit = 0
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024
-    unit++
-  }
-  return unit === 0 ? `${Math.round(value)} B` : `${value.toFixed(value >= 100 ? 0 : 1)} ${units[unit]}`
-}
 
 function formatTime(value: string): string {
   const date = new Date(value)
@@ -368,6 +376,7 @@ async function handleExport() {
     const { blob, fileName } = await exportHostData({
       config: exportScope.config,
       adapters: exportScope.adapters,
+      selected: outgoing.value.selected,
       plugins: exportScope.plugins
     })
     const url = URL.createObjectURL(blob)
@@ -446,7 +455,8 @@ async function uploadArchive(file: File) {
   try {
     const parsed = await uploadDataImportArchive(file)
     preview.value = parsed
-    importMode.value = 'replace'
+    importingPicks.value = {}
+    importMode.value = parsed.contents.partial ? 'merge' : 'replace'
     preserveApiConfig.value = parsed.contents.has_config
     restartAfterImport.value = true
   } catch (error) {
@@ -498,6 +508,7 @@ async function handleConfirmImport() {
   confirming.value = true
   try {
     const result = await confirmDataImport(preview.value.upload_id, {
+      selected: incoming.value.selected,
       mode: importMode.value,
       preserve_api_config: preview.value.contents.has_config ? preserveApiConfig.value : false,
       restart: restartAfterImport.value

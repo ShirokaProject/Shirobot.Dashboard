@@ -180,6 +180,13 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
   scrollbar-gutter: stable;
 }
 
+@supports (scrollbar-gutter: stable) {
+  /* The root keeps the gutter during scroll lock. Ignore Element Plus's extra inline width deduction. */
+  :global(body.el-popup-parent--hidden:has(.md3-app-shell)) {
+    width: auto !important;
+  }
+}
+
 .md3-content-frame {
   position: relative;
   width: 100%;
