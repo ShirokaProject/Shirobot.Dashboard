@@ -43,7 +43,7 @@
       <header class="card-head">
         <div>
           <h3>快速迁出</h3>
-          <p>将主程序配置、适配器与插件目录打包为 .zip 下载，自动排除 .shirobot/native、.update、.tmp 等可重建缓存与临时文件。</p>
+          <p>选择要迁出的配置、适配器和插件，自动跳过缓存与临时文件。</p>
         </div>
         <span v-if="summary && !loadingSummary" class="card-badge">
           <template v-if="summary.entries">
@@ -54,6 +54,78 @@
         </span>
       </header>
 
+      <div class="card-rows export-target">
+        <div ref="targetBody">
+          <div class="migration-row">
+            <div class="row-copy">
+              <strong>导出目标</strong>
+              <p :key="mode" class="target-description">{{ target === 'data' ? '仅备份数据，适合已安装 ShiroBot 的设备。' : target === 'docker' ? '支持 Docker 和 Podman，包含 Compose 配置与导入脚本。' : '按目标设备的系统和处理器选择主程序。' }}</p>
+            </div>
+            <div class="target-tabs" :data-mode="mode" role="group" aria-label="导出目标">
+              <button v-for="item in modes" :key="item.id" type="button" :disabled="exporting"
+                :aria-pressed="mode === item.id" @click="mode = item.id">
+                <MdIcon :name="item.icon" />{{ item.label }}
+              </button>
+            </div>
+          </div>
+          <div class="target-details">
+            <Transition name="target-content">
+              <div v-if="portable" key="portable" class="target-options">
+                <div class="migration-row platform-row">
+                  <strong>目标设备</strong>
+                  <div class="platform-fields">
+                    <el-select v-model="system" aria-label="操作系统" :disabled="exporting">
+                      <el-option v-for="(label, id) in systems" :key="id" :value="id" :label="label" />
+                    </el-select>
+                    <el-select v-model="arch" aria-label="处理器架构" :disabled="exporting">
+                      <el-option value="x64" :label="system === 'osx' ? 'Intel' : 'x64'" />
+                      <el-option value="arm64" :label="system === 'osx' ? 'Apple 芯片' : 'ARM64'" />
+                    </el-select>
+                  </div>
+                </div>
+                <div class="migration-row">
+                  <div class="row-copy">
+                    <strong>包含 .NET 运行时</strong>
+                    <p>{{ bundled ? '解压后可直接运行，无需单独安装 .NET。' : '体积更小，目标设备需安装对应架构的 .NET 11 运行时。' }}</p>
+                  </div>
+                  <el-switch v-model="bundled" aria-label="包含 .NET 运行时" :disabled="exporting" />
+                </div>
+                <div
+                  class="migration-row stacked host-drop"
+                  @dragenter.prevent.stop="onHostDragEnter"
+                  @dragover.prevent.stop="onHostDragOver"
+                  @dragleave.stop="hostDragDepth = Math.max(0, hostDragDepth - 1)"
+                  @drop.prevent.stop="onHostDrop"
+                >
+                  <div class="row-copy">
+                    <strong>主程序 {{ release?.tag_name }}</strong>
+                    <span v-if="hostDragDepth" class="host-drop-hint"><MdIcon name="folder" />松开以选择主程序 ZIP</span>
+                    <p v-if="releaseError">{{ releaseError }} <button class="md-button outlined compact" @click="loadRelease">重试</button></p>
+                    <p v-else-if="!release">正在获取 GitHub 最新稳定版…</p>
+                    <p v-else-if="!asset">此版本没有对应的安装包。</p>
+                    <template v-else>
+                      <p>下载后将主程序 ZIP 拖到这里，或点击「选择 ZIP」。打包时将在本地校验文件。</p>
+                      <div class="release-actions">
+                        <a class="md-button tonal compact" :href="asset.browser_download_url" rel="noreferrer">下载主程序 · {{ formatBytes(asset.size) }}</a>
+                        <button class="md-button outlined compact" :disabled="exporting" @click="hostInput?.click()">选择 ZIP</button>
+                        <input ref="hostInput" hidden type="file" accept=".zip" @change="chooseHost" />
+                        <small aria-live="polite">{{ hostFile ? '已选择 ' + hostFile.name : '尚未选择 ZIP' }}</small>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </div>
+              <div key="docker" v-else-if="target === 'docker'" class="migration-row stacked">
+                <div class="row-copy">
+                  <strong>Windows 运行 <code>import.bat</code>，Linux / macOS 运行 <code>sh import.sh</code></strong>
+                  <p>解压后运行脚本，优先使用 Docker Compose，也可在命令后加 <code>podman</code> 指定 Podman Compose。脚本拉取官方镜像并导入空数据卷，已有数据不会覆盖。</p>
+                  <p>主机仅开放 127.0.0.1:7001，请确认容器内 API 监听 0.0.0.0:7001。</p>
+                </div>
+              </div>
+            </Transition>
+          </div>
+        </div>
+      </div>
       <div class="card-rows">
         <div class="migration-row">
           <div class="row-copy">
@@ -88,15 +160,33 @@
         </div>
       </div>
 
+      <div v-if="target !== 'data'" class="card-rows native-check" aria-live="polite">
+        <div class="migration-row">
+          <div class="row-copy">
+            <strong>原生依赖</strong>
+            <p>{{ nativeProgress || (checkingNative ? '正在检查所选组件…' : nativeSummary) ||
+              (portable ? '打包时自动下载目标设备所需的原生库。' : '打包时自动下载 Alpine Linux x64 和 ARM64 的原生库。') }}</p>
+            <p>仅检查组件声明的原生依赖，无法判断未声明的系统库。</p>
+          </div>
+          <button v-if="summary?.entries" type="button" class="md-button outlined compact"
+            :disabled="checkingNative || exporting" @click="checkNative">检查兼容性</button>
+        </div>
+        <div v-for="warning in nativeWarnings" :key="warning" class="inline-warning">
+          <MdIcon name="error" /><span>{{ warning }}</span>
+        </div>
+      </div>
       <footer class="card-foot">
-        <span class="foot-hint">包含凭据、会话与插件数据，请妥善保管导出的压缩包。</span>
+        <input ref="exportInput" hidden type="file" accept=".zip" @change="chooseHost($event, true)" />
+        <span v-if="!canExport" class="foot-hint">请至少选择一项迁出内容。</span>
+        <span v-else class="foot-hint">包含凭据、会话与插件数据，请妥善保管导出的压缩包。</span>
         <button
           type="button"
           class="md-button filled"
-          :disabled="exporting || !canExport"
+          :disabled="exporting || checkingNative || !canExport || (portable && !asset)"
           @click="handleExport"
         >
-          <MdIcon name="download" />{{ exporting ? '正在打包下载…' : '打包并下载 (.zip)' }}
+          <MdIcon :name="needsHost ? 'folder' : 'download'" />
+          {{ exporting ? '正在打包下载…' : needsHost ? '选择主程序 ZIP 并打包' : '打包并下载 (.zip)' }}
         </button>
       </footer>
     </section>
@@ -265,7 +355,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { isDemoMode } from '../../../auth/session'
+import { watch, computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import MigrationFilePicker from './MigrationFilePicker.vue'
 import { selection, formatBytes, type Scope, type Picks } from './migrationFiles'
@@ -295,6 +386,106 @@ const exportScope = reactive({
   adapters: true,
   plugins: true
 })
+// Observe the natural size, not the animated box, so late release metadata
+// and interrupted switches can resize the card without feedback loops.
+const targetBody = ref<HTMLElement>()
+let targetObserver: ResizeObserver | undefined
+let resizeAnimation: Animation | undefined
+onMounted(() => {
+  const body = targetBody.value!
+  const card = body.parentElement!
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+  let height = body.getBoundingClientRect().height
+  targetObserver = new ResizeObserver(() => {
+    const next = body.getBoundingClientRect().height
+    if (next === height) return
+    const from = resizeAnimation?.playState === 'running' ? card.getBoundingClientRect().height : height
+    resizeAnimation?.cancel()
+    height = next
+    if (reduced.matches || !from || !next) return
+    resizeAnimation = card.animate(
+      [{ height: from + 'px' }, { height: next + 'px' }],
+      { duration: from < next ? 340 : 280, easing: 'cubic-bezier(.2, 0, 0, 1)' }
+    )
+  })
+  targetObserver.observe(body)
+})
+onUnmounted(() => {
+  targetObserver?.disconnect()
+  resizeAnimation?.cancel()
+})
+
+const modes = [
+  { id: 'data', label: '仅数据', icon: 'folder' },
+  { id: 'portable', label: '便携包', icon: 'computer' },
+  { id: 'docker', label: '容器', icon: 'deployed_code' }
+] as const
+const systems = { win: 'Windows', osx: 'macOS', linux: 'Linux', 'linux-musl': 'Alpine Linux' }
+const mode = ref<typeof modes[number]['id']>('data')
+const system = ref('win')
+const arch = ref('x64')
+const portable = computed(() => mode.value === 'portable')
+const target = computed(() => portable.value ? system.value + '-' + arch.value : mode.value)
+const bundled = ref(true)
+const hostInput = ref<HTMLInputElement>()
+const hostFile = ref<File>()
+type Asset = { name: string; digest: string; browser_download_url: string; size: number }
+const release = ref<{ tag_name: string; assets: Asset[] }>()
+const releaseError = ref('')
+const kind = computed(() => bundled.value ? 'self-contained' : 'framework-dependent')
+const asset = computed(() => release.value?.assets.find(a =>
+  a.name === `shirobot-host-${target.value}-${kind.value}.zip`))
+
+async function loadRelease() {
+  releaseError.value = ''
+  try {
+    const response = await fetch('https://api.github.com/repos/ShirokaProject/ShiroBot/releases/latest', { credentials: 'omit' })
+    if (!response.ok) throw new Error()
+    release.value = await response.json()
+  } catch {
+    releaseError.value = '无法读取 GitHub Release，请检查网络或 API 限额。'
+  }
+}
+watch(portable, active => { if (active && !release.value) void loadRelease() })
+const hostDragDepth = ref(0)
+watch([target, bundled], () => {
+  hostFile.value = undefined
+  hostDragDepth.value = 0
+})
+const exportInput = ref<HTMLInputElement>()
+const needsHost = computed(() => portable.value && !hostFile.value)
+function chooseHost(event: Event, packNow = false) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (file) selectHost(file, packNow)
+}
+
+function onHostDragEnter(event: DragEvent) {
+  if (!exporting.value && asset.value && event.dataTransfer?.types.includes('Files')) hostDragDepth.value++
+}
+
+function onHostDragOver(event: DragEvent) {
+  if (event.dataTransfer) event.dataTransfer.dropEffect = asset.value && !exporting.value ? 'copy' : 'none'
+}
+
+function onHostDrop(event: DragEvent) {
+  hostDragDepth.value = 0
+  if (exporting.value || !asset.value) return
+  const files = event.dataTransfer?.files
+  if (!files?.length) return
+  if (files.length !== 1) return ElMessage.warning('请一次拖入一个主程序 ZIP。')
+  selectHost(files[0]!)
+}
+
+function selectHost(file: File, packNow = false) {
+  if (!/\.zip$/i.test(file.name) || file.size !== asset.value?.size) {
+    ElMessage.warning('请选择当前平台和运行时对应的主程序 ZIP。')
+    return
+  }
+  hostFile.value = file
+  if (packNow) void handleExport()
+}
 const exporting = ref(false)
 
 const fileInput = ref<HTMLInputElement | null>(null)
@@ -369,16 +560,100 @@ async function loadSummary() {
   }
 }
 
+const nativeProgress = ref('')
+const nativeSummary = ref('')
+const nativeWarnings = ref<string[]>([])
+const checkingNative = ref(false)
+let inspectionId = 0
+watch([target, outgoing, summary], () => {
+  inspectionId++
+  checkingNative.value = false
+  nativeSummary.value = ''
+  nativeWarnings.value = []
+})
+
+function showNative(plan: import('./nativeDependencies').NativePlan) {
+  nativeWarnings.value = [...plan.warnings]
+  nativeSummary.value = plan.components
+    ? `发现 ${plan.components} 个组件声明了原生依赖，匹配 ${plan.jobs.size} 个 NuGet 包。`
+    : '未发现可识别的原生依赖清单。'
+}
+
+// The optional preview only needs the selected assemblies, never config or session data.
+async function checkNative() {
+  const id = ++inspectionId
+  checkingNative.value = true
+  nativeWarnings.value = []
+  try {
+    const { inspectNative, isAssembly } = await import('./nativeDependencies')
+    const paths = [...outgoing.value.adapters.paths, ...outgoing.value.plugins.paths].filter(isAssembly)
+    if (!paths.length || isDemoMode()) {
+      if (id === inspectionId) nativeSummary.value = '没有可检查的组件 DLL。'
+      return
+    }
+    const { blob } = await exportHostData({ config: false, plugins: exportScope.plugins,
+      adapters: exportScope.adapters, selected: paths })
+    const plan = await inspectNative(blob, target.value)
+    if (id === inspectionId) showNative(plan)
+  } catch (error) {
+    if (id === inspectionId) nativeSummary.value = getApiErrorMessage(error, '无法读取组件清单。')
+  } finally {
+    if (id === inspectionId) checkingNative.value = false
+  }
+}
+
 async function handleExport() {
   if (exporting.value || !canExport.value) return
+  if (needsHost.value) {
+    exportInput.value?.click()
+    return
+  }
   exporting.value = true
   try {
-    const { blob, fileName } = await exportHostData({
+    const tools = target.value !== 'data' || isDemoMode() ? await import('./portable') : null
+    if (portable.value && tools) {
+      try {
+        if (!hostFile.value || !asset.value || hostFile.value.size !== asset.value.size)
+          throw new Error('请选择与目标平台和运行时对应的主程序 ZIP。')
+        await tools.verifyHost(hostFile.value, asset.value.digest)
+      } catch (error) {
+        hostFile.value = undefined
+        throw error
+      }
+    }
+    const demoPaths = [...outgoing.value.adapters.paths, ...outgoing.value.plugins.paths]
+    if (exportScope.config) demoPaths.push('config.toml')
+    let { blob, fileName } = isDemoMode() && tools ? {
+      blob: await tools.exampleData(demoPaths), fileName: 'shirobot-demo.zip'
+    } : await exportHostData({
       config: exportScope.config,
       adapters: exportScope.adapters,
       selected: outgoing.value.selected,
       plugins: exportScope.plugins
     })
+    if (target.value !== 'data' && tools) {
+      const { inspectNative, downloadNative } = await import('./nativeDependencies')
+      nativeProgress.value = '正在检查所选组件的原生依赖…'
+      const plan = await inspectNative(blob, target.value)
+      const files = await downloadNative(plan, label => { nativeProgress.value = label })
+      showNative(plan)
+      if (plan.warnings.length) {
+        nativeProgress.value = ''
+        const proceed = await ElMessageBox.confirm(plan.warnings.join('\n'), '部分原生依赖无法随包使用', {
+          type: 'warning', confirmButtonText: '仍然打包', cancelButtonText: '返回调整',
+          customClass: 'native-export-warning'
+        }).then(() => true, () => false)
+        if (!proceed) return
+      }
+      nativeProgress.value = '正在合并主程序与数据…'
+      blob = await tools.pack(blob, target.value, hostFile.value, files)
+      if (files.size) {
+        const bytes = Array.from(files.values()).reduce((sum, f) => sum + f.size, 0)
+        nativeSummary.value += ` 已打包原生依赖 ${formatBytes(bytes)}。`
+      }
+      const suffix = portable.value ? [release.value?.tag_name, target.value, kind.value].join('-') : 'docker'
+      fileName = fileName.replace(/\.zip$/i, '-' + suffix + '.zip')
+    }
     const url = URL.createObjectURL(blob)
     try {
       const anchor = document.createElement('a')
@@ -394,6 +669,7 @@ async function handleExport() {
   } catch (error) {
     ElMessage.error(getApiErrorMessage(error, '导出数据失败'))
   } finally {
+    nativeProgress.value = ''
     exporting.value = false
   }
 }
@@ -453,7 +729,8 @@ async function uploadArchive(file: File) {
 
   uploading.value = true
   try {
-    const parsed = await uploadDataImportArchive(file)
+    const { migrationData } = await import('./portable')
+    const parsed = await uploadDataImportArchive(await migrationData(file))
     preview.value = parsed
     importingPicks.value = {}
     importMode.value = parsed.contents.partial ? 'merge' : 'replace'

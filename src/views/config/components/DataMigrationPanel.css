@@ -439,3 +439,215 @@
     align-items: flex-end;
   }
 }
+
+
+.release-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 600px) {
+  .export-target > div > .migration-row:first-child {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.export-target {
+  container-type: inline-size;
+  overflow: clip;
+  overflow-anchor: none;
+}
+
+.target-tabs,
+.platform-fields {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.target-tabs {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 24px;
+  background: var(--app-inset);
+}
+
+.target-tabs button {
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 20px;
+  color: var(--md-sys-color-on-surface-variant);
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color .16s, color .16s;
+}
+
+.target-tabs button[aria-pressed=false]:hover {
+  background: var(--md-sys-color-surface-container-highest);
+}
+
+.target-tabs button[aria-pressed='true'] {
+  color: var(--md-sys-color-on-primary-container);
+  font-weight: 600;
+}
+
+.target-tabs button:disabled {
+  cursor: wait;
+  opacity: .65;
+}
+
+.target-tabs svg {
+  width: 17px;
+  height: 17px;
+}
+
+.platform-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  width: 310px;
+}
+
+@container (max-width: 560px) {
+  .export-target > div > .migration-row:first-child,
+  .export-target .platform-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .target-tabs button {
+    padding: 0 4px;
+    gap: 3px;
+  }
+
+  .platform-fields {
+    width: 100%;
+  }
+}
+
+@container (max-width: 300px) {
+  .target-tabs svg {
+    display: none;
+  }
+
+  .platform-fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.target-tabs::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 4px auto 4px 4px;
+  width: calc((100% - 14px) / 3);
+  border-radius: 20px;
+  background: var(--md-sys-color-primary-container);
+  transition: transform 300ms cubic-bezier(.2, 0, 0, 1);
+}
+
+.target-tabs[data-mode='portable']::before {
+  transform: translateX(calc(100% + 3px));
+}
+
+.target-tabs[data-mode='docker']::before {
+  transform: translateX(calc(200% + 6px));
+}
+
+.target-details {
+  position: relative;
+}
+
+.target-options > .migration-row,
+.target-details > .migration-row {
+  border-top: 1px solid var(--md-sys-color-outline-variant);
+}
+
+.target-content-leave-active {
+  position: absolute;
+  inset: 0 0 auto;
+  pointer-events: none;
+  transition: opacity 100ms ease-out;
+}
+
+.target-content-enter-active {
+  transition: opacity 180ms ease-out 75ms, transform 250ms cubic-bezier(.2, 0, 0, 1) 55ms;
+}
+
+.target-content-enter-from {
+  transform: translateY(-5px);
+}
+
+.target-content-enter-from,
+.target-content-leave-to {
+  opacity: 0;
+}
+
+.target-description {
+  animation: target-description-in 200ms ease-out;
+}
+
+@keyframes target-description-in {
+  from { opacity: .3; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .target-tabs::before,
+  .target-tabs button,
+  .target-description,
+  .target-content-enter-active,
+  .target-content-leave-active {
+    transition: none;
+    animation: none;
+  }
+}
+
+.host-drop {
+  position: relative;
+}
+
+.host-drop-hint {
+  position: absolute;
+  inset: 6px -8px;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  pointer-events: none;
+  border: 1.5px dashed var(--md-sys-color-primary);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-primary-container);
+  color: var(--md-sys-color-on-primary-container);
+  font: var(--md-sys-typescale-title-small);
+}
+
+.native-check {
+  overflow-wrap: anywhere;
+}
+
+.native-check .inline-warning {
+  padding: 10px 0;
+}
+
+:global(.native-export-warning .el-message-box__message) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  max-height: 50vh;
+  overflow-y: auto;
+}
