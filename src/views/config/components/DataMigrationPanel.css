@@ -651,3 +651,46 @@
   max-height: 50vh;
   overflow-y: auto;
 }
+
+.native-heading,
+.native-badge {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.native-badge {
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 16px;
+  font: var(--md-sys-typescale-label-medium);
+  background: var(--app-inset);
+}
+
+.native-check .md-button.native-passed {
+  box-shadow: none;
+  border-color: transparent;
+  background: var(--md-sys-color-success-container);
+  color: var(--md-sys-color-on-success-container);
+}
+
+.native-badge.warning {
+  background: var(--md-sys-color-warning-container);
+  color: var(--md-sys-color-on-warning-container);
+}
+
+.native-badge.error {
+  background: var(--md-sys-color-error-container);
+  color: var(--md-sys-color-on-error-container);
+}
+
+.native-details {
+  margin: 6px 0;
+  font: var(--md-sys-typescale-label-medium);
+}
+
+.native-details summary {
+  cursor: pointer;
+  color: var(--md-sys-color-primary);
+}

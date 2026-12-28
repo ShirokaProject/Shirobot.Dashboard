@@ -72,7 +72,7 @@
             <Transition name="target-content">
               <div v-if="portable" key="portable" class="target-options">
                 <div class="migration-row platform-row">
-                  <strong>目标设备</strong>
+                  <div class="row-copy"><strong>目标设备</strong></div>
                   <div class="platform-fields">
                     <el-select v-model="system" aria-label="操作系统" :disabled="exporting">
                       <el-option v-for="(label, id) in systems" :key="id" :value="id" :label="label" />
@@ -163,13 +163,29 @@
       <div v-if="target !== 'data'" class="card-rows native-check" aria-live="polite">
         <div class="migration-row">
           <div class="row-copy">
-            <strong>原生依赖</strong>
-            <p>{{ nativeProgress || (checkingNative ? '正在检查所选组件…' : nativeSummary) ||
+            <div class="native-heading">
+              <strong>原生依赖</strong>
+              <span v-if="nativeResult && !nativePassed" class="native-badge" :class="nativeResult.type">
+                <MdIcon v-if="nativeResult.type !== 'info'" name="error" />
+                {{ nativeResult.title }}
+              </span>
+            </div>
+            <p v-if="nativeResult">{{ nativePlatform }} · {{ nativeResult.message }}</p>
+            <p v-if="!nativeResult || nativeProgress">{{ nativeProgress || (checkingNative ? '正在检查所选组件…' : '') ||
               (portable ? '打包时自动下载目标设备所需的原生库。' : '打包时自动下载 Alpine Linux x64 和 ARM64 的原生库。') }}</p>
+            <details v-if="nativeResult?.details.length" class="native-details">
+              <summary>查看组件与依赖</summary>
+              <p v-for="detail in nativeResult.details" :key="detail">{{ detail }}</p>
+            </details>
             <p>仅检查组件声明的原生依赖，无法判断未声明的系统库。</p>
           </div>
           <button v-if="summary?.entries" type="button" class="md-button outlined compact"
-            :disabled="checkingNative || exporting" @click="checkNative">检查兼容性</button>
+            :class="{ 'native-passed': nativePassed }"
+            :title="nativePassed ? '点击重新检查' : undefined"
+            :disabled="checkingNative || exporting" @click="checkNative">
+            <template v-if="nativePassed"><MdIcon name="check_circle" />兼容性检查通过</template>
+            <template v-else>{{ checkingNative ? '检查中…' : nativeResult ? '重新检查' : '检查兼容性' }}</template>
+          </button>
         </div>
         <div v-for="warning in nativeWarnings" :key="warning" class="inline-warning">
           <MdIcon name="error" /><span>{{ warning }}</span>
@@ -561,42 +577,59 @@ async function loadSummary() {
 }
 
 const nativeProgress = ref('')
-const nativeSummary = ref('')
+type NativeResult = {
+  type: 'success' | 'warning' | 'error' | 'info'
+  title: string
+  message: string
+  details: string[]
+}
+const nativeResult = ref<NativeResult>()
+const nativePassed = computed(() => nativeResult.value?.type === 'success' && Boolean(summary.value?.entries))
+const nativePlatform = computed(() => target.value === 'docker'
+  ? 'Alpine Linux x64 / ARM64'
+  : systems[system.value as keyof typeof systems] + ' ' + (arch.value === 'arm64' ? 'ARM64' : 'x64'))
 const nativeWarnings = ref<string[]>([])
 const checkingNative = ref(false)
 let inspectionId = 0
 watch([target, outgoing, summary], () => {
   inspectionId++
   checkingNative.value = false
-  nativeSummary.value = ''
+  nativeResult.value = undefined
   nativeWarnings.value = []
 })
 
-function showNative(plan: import('./nativeDependencies').NativePlan) {
-  nativeWarnings.value = [...plan.warnings]
-  nativeSummary.value = plan.components
-    ? `发现 ${plan.components} 个组件声明了原生依赖，匹配 ${plan.jobs.size} 个 NuGet 包。`
-    : '未发现可识别的原生依赖清单。'
+function notifyNative(result: NativeResult) {
+  nativeResult.value = result
+  if (result.type === 'error' || result.type === 'warning') {
+    ElMessage({ type: result.type, message: [nativePlatform.value, result.title, result.message].join(' · ') })
+  }
 }
 
 // The optional preview only needs the selected assemblies, never config or session data.
 async function checkNative() {
   const id = ++inspectionId
+  nativeResult.value = undefined
   checkingNative.value = true
   nativeWarnings.value = []
   try {
-    const { inspectNative, isAssembly } = await import('./nativeDependencies')
+    const { inspectNative, isAssembly, nativeReport } = await import('./nativeDependencies')
     const paths = [...outgoing.value.adapters.paths, ...outgoing.value.plugins.paths].filter(isAssembly)
     if (!paths.length || isDemoMode()) {
-      if (id === inspectionId) nativeSummary.value = '没有可检查的组件 DLL。'
+      if (id === inspectionId) notifyNative({
+        type: 'info', title: '无可检查项', message: '没有可检查的组件 DLL。', details: []
+      })
       return
     }
     const { blob } = await exportHostData({ config: false, plugins: exportScope.plugins,
       adapters: exportScope.adapters, selected: paths })
     const plan = await inspectNative(blob, target.value)
-    if (id === inspectionId) showNative(plan)
+    if (id !== inspectionId) return
+    nativeWarnings.value = plan.warnings
+    notifyNative(nativeReport(plan))
   } catch (error) {
-    if (id === inspectionId) nativeSummary.value = getApiErrorMessage(error, '无法读取组件清单。')
+    if (id === inspectionId) notifyNative({
+      type: 'error', title: '检查失败', message: getApiErrorMessage(error, '无法读取组件清单。'), details: []
+    })
   } finally {
     if (id === inspectionId) checkingNative.value = false
   }
@@ -632,11 +665,12 @@ async function handleExport() {
       plugins: exportScope.plugins
     })
     if (target.value !== 'data' && tools) {
-      const { inspectNative, downloadNative } = await import('./nativeDependencies')
+      const { inspectNative, downloadNative, nativeReport } = await import('./nativeDependencies')
       nativeProgress.value = '正在检查所选组件的原生依赖…'
       const plan = await inspectNative(blob, target.value)
       const files = await downloadNative(plan, label => { nativeProgress.value = label })
-      showNative(plan)
+      nativeWarnings.value = plan.warnings
+      nativeResult.value = nativeReport(plan)
       if (plan.warnings.length) {
         nativeProgress.value = ''
         const proceed = await ElMessageBox.confirm(plan.warnings.join('\n'), '部分原生依赖无法随包使用', {
@@ -647,9 +681,9 @@ async function handleExport() {
       }
       nativeProgress.value = '正在合并主程序与数据…'
       blob = await tools.pack(blob, target.value, hostFile.value, files)
-      if (files.size) {
+      if (files.size && nativeResult.value) {
         const bytes = Array.from(files.values()).reduce((sum, f) => sum + f.size, 0)
-        nativeSummary.value += ` 已打包原生依赖 ${formatBytes(bytes)}。`
+        nativeResult.value.message += ` 已打包原生依赖 ${formatBytes(bytes)}。`
       }
       const suffix = portable.value ? [release.value?.tag_name, target.value, kind.value].join('-') : 'docker'
       fileName = fileName.replace(/\.zip$/i, '-' + suffix + '.zip')

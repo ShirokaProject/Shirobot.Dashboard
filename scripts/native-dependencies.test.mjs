@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { ZipReader, ZipWriter, BlobReader, BlobWriter, TextReader } from '@zip.js/zip.js'
-import { addManifest, inspectNative, downloadNative } from '../src/views/config/components/nativeDependencies.ts'
+import { addManifest, inspectNative, downloadNative, nativeReport } from '../src/views/config/components/nativeDependencies.ts'
 import { pack, exampleData, migrationData } from '../src/views/config/components/portable.ts'
 
 const pkg = { id: 'Demo.Native', version: '1.0.3', sha512: Buffer.alloc(64).toString('base64'),
@@ -64,4 +64,14 @@ test('embedded SDK manifest to verified native cache, portable reimport and cont
   fetch.mock.mockImplementation(async () => new Response('corrupt'))
   assert.equal((await downloadNative(plan, () => {})).size, 0)
   assert.match(plan.warnings[0], /Example.dll.*SHA-512/)
+})
+
+test('compatibility result distinguishes a match from empty scans and mixed failures', () => {
+  const plan = emptyPlan()
+  assert.equal(nativeReport(plan).type, 'info')
+  addManifest(plan, 'Example.dll', manifest, 'win-x64')
+  assert.equal(nativeReport(plan).type, 'success')
+  assert.match(nativeReport(plan).details[0], /Example.dll.*Demo.Native 1.0.3/)
+  plan.warnings.push('Another component has no compatible library')
+  assert.equal(nativeReport(plan).type, 'warning')
 })

@@ -136,3 +136,20 @@ export async function downloadNative(plan: NativePlan, progress: (label: string)
   }
   return files
 }
+
+export function nativeReport(plan: NativePlan) {
+  const details = [...plan.jobs.values()].map(({ pkg, owners }) =>
+    `${[...owners].join('、')} → ${pkg.id} ${pkg.version}`)
+  if (plan.warnings.length) return {
+    type: 'warning' as const, title: '需要处理',
+    message: `发现 ${plan.warnings.length} 项问题，请查看下方详情。`, details
+  }
+  if (!plan.jobs.size) return {
+    type: 'info' as const, title: '无可检查项',
+    message: '所选组件没有声明原生依赖。', details
+  }
+  return {
+    type: 'success' as const, title: '兼容性检查通过',
+    message: `${plan.components} 个组件声明的原生依赖均匹配目标平台，共 ${plan.jobs.size} 个 NuGet 包。`, details
+  }
+}
