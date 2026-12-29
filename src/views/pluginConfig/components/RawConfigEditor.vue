@@ -78,4 +78,13 @@ function indent() {
   outline: none;
   box-shadow: inset 0 0 0 2px var(--md-sys-color-primary);
 }
+
+@media (max-width: 839px) {
+  .raw-text {
+    min-height: 96px;
+    height: auto;
+    overflow: auto;
+    resize: none;
+  }
+}
 </style>

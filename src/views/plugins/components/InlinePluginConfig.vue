@@ -616,11 +616,15 @@ async function handleSave() {
   .inline-cfg.has-sidebar {
     display: flex;
     flex-direction: column;
-    height: auto;
-    overflow: visible;
+    flex: 1 1 0;
+    height: 100%;
   }
 
   .inline-cfg-side {
+    flex: 0 0 auto;
+    max-height: 40%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     flex-direction: column;
     gap: var(--md-space-2);
     padding: var(--md-space-2) var(--md-space-3);
@@ -633,7 +637,9 @@ async function handleSave() {
   }
 
   .inline-cfg-side-scroll {
+    flex: none;
     overflow-x: auto;
+    overflow-y: hidden;
     -webkit-overflow-scrolling: touch;
     scrollbar-width: none;
   }
@@ -686,14 +692,19 @@ async function handleSave() {
     width: auto;
   }
 
-  .inline-cfg-main {
-    overflow: visible;
-  }
-
   .inline-cfg-body,
   .inline-cfg-raw {
-    overflow-y: visible;
+    overscroll-behavior: contain;
     padding: var(--md-space-4) var(--md-space-3);
+  }
+
+  .inline-cfg-raw {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .inline-cfg-raw > .raw-editor {
+    flex: 1;
   }
 
   .inline-cfg-foot {

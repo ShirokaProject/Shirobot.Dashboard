@@ -278,10 +278,12 @@ async function save() {
     gap: var(--md-space-3);
   }
 
-  .ws-nav { overflow: visible; }
+  .ws-nav { max-height: 25dvh; }
 }
 
 .ws-raw {
+  overflow-y: auto;
+  overscroll-behavior: contain;
   width: 100%;
   min-height: 0;
   display: flex;
