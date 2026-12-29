@@ -13,6 +13,12 @@
       </button>
     </div>
 
+    <label class="history-date">
+      <span>按日期查看</span>
+      <input type="date" :max="todayDate" :value="selectedDate" aria-label="查看全天日志"
+        @change="emit('selectWholeDay', ($event.target as HTMLInputElement).value)" />
+    </label>
+
     <div v-if="folders.length === 0" class="explorer-empty">
       暂无本地日志文件
     </div>
@@ -118,6 +124,7 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   selectRun: [runId: string]
+  selectWholeDay: [date: string]
   deleteRun: [run: LogRunInfo]
   refresh: []
 }>()
@@ -189,6 +196,24 @@ function formatTooltip(run: LogRunInfo) {
   color: var(--app-text-muted);
   font-size: 11px;
   font-weight: 500;
+}
+
+.history-date {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 4px 12px 10px;
+  color: var(--app-text-muted);
+  font-size: 12px;
+}
+
+.history-date input {
+  padding: 5px 9px;
+  border: 1px solid var(--app-card-outline);
+  border-radius: var(--md-sys-shape-corner-full);
+  background: var(--app-inset);
+  color: var(--md-sys-color-on-surface);
+  font: 12px var(--font-mono);
 }
 
 .explorer-refresh {

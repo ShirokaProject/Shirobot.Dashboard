@@ -1,5 +1,4 @@
-// Offscreen rows use content-visibility:auto. Their estimated heights can
-// change over several frames as the browser lays out the new viewport.
+// Virtual rows replace estimated heights with measured heights over several frames.
 export function jumpToLogEnd(el: HTMLElement, settled: () => void) {
   let frame = 0
   let stable = 0

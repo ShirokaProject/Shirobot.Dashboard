@@ -128,7 +128,7 @@ export function useLogsPage() {
   const keyword = ref('')
   const activeLevel = ref<LevelFilter>('ALL')
   const activeSource = ref('ALL')
-  const presetMinutes = ref<number | null>(15)
+  const presetMinutes = ref<number | null>(0)
   const timeStart = ref('')
   const timeEnd = ref('')
 
@@ -145,10 +145,9 @@ export function useLogsPage() {
     timeStart.value = formatLocalDate(start) === formatLocalDate(now) ? clock(start) : '00:00'
     timeEnd.value = clock(now)
   }
-  applyPreset(15)
   const autoRefresh = ref(true)
 
-  // Date & run selector: defaults to live current run (`latest`); picking an earlier date or archived run queries disk.
+  // The live view spans all runs today. History can also target one archived file.
   const todayDate = ref(formatLocalDate())
   const selectedDate = ref(todayDate.value)
   const runs = ref<LogRunInfo[]>([])
@@ -291,16 +290,32 @@ export function useLogsPage() {
   const allSources = computed(() => sourceFilters.value.find(item => item.key === 'ALL')!)
   const activeSourceLabel = computed(() => sourceFilters.value.find(source => source.key === activeSource.value)?.label ?? activeSource.value)
 
-  // The login stream includes older runs. Keep the current run subscribed so
-  // returning to System never replaces its snapshot with the first SSE batch.
+  function syncDay() {
+    const day = formatLocalDate()
+    if (todayDate.value === day) return
+    const wasLive = isLiveMode.value
+    todayDate.value = day
+    allLogs.value = []
+    loginLogs.value = []
+    seenErrorIds.value = {}
+    if (wasLive) {
+      selectedDate.value = day
+      applyPreset(0)
+    }
+  }
+
+  // Keep the main stream subscribed while browsing the dedicated login feed.
   function createFeed(rows: typeof allLogs) {
     const state = ref<StreamState>('connecting')
     const error = ref('')
     let close: (() => void) | undefined
     const buffer = createLogBuffer<LogEntry | string>(entries => {
+      syncDay()
       const logs = entries.map(entry => typeof entry === 'string'
         ? parseLogLine(entry, nextLogId++)
         : createLogFromEntry(entry, nextLogId++))
+        .filter(log => log.date === todayDate.value)
+      if (!logs.length) return
       rows.value = rows.value.length ? [...rows.value, ...logs].slice(-maxLogLines) : logs
     }, maxLogLines)
 
@@ -329,7 +344,7 @@ export function useLogsPage() {
     function start(source?: string) {
       stop()
       state.value = 'connecting'
-      close = openLogEventStream(getLogStreamUrl(source, 'all', source ? 'all' : 'run'), {
+      close = openLogEventStream(getLogStreamUrl(source, 'all', 'all'), {
         message,
         open: opened,
         error: () => {
@@ -416,7 +431,7 @@ export function useLogsPage() {
     viewingWholeDay.value = false
     selectedRunId.value = runId
     if (runId === 'latest') {
-      todayDate.value = formatLocalDate()
+      syncDay()
       selectedDate.value = todayDate.value
       historicalLogs.value = []
       historyUnavailable.value = false
@@ -429,16 +444,19 @@ export function useLogsPage() {
   }
 
   function selectWholeDay(date = selectedDate.value) {
+    if (!date) return
+    if (date === todayDate.value) return selectToday()
+    const reload = date === selectedDate.value
     viewingWholeDay.value = true
     selectedRunId.value = ''
     selectedDate.value = date
-    void loadHistoricalDate(date)
+    if (reload) void loadHistoricalDate(date)
   }
 
   function selectToday() {
     viewingWholeDay.value = false
     selectedRunId.value = 'latest'
-    todayDate.value = formatLocalDate()
+    syncDay()
     selectedDate.value = todayDate.value
     historicalLogs.value = []
     historyUnavailable.value = false
@@ -562,12 +580,12 @@ export function useLogsPage() {
     }
   })
 
-  let livePreset: number | null = 15
   watch(isLiveMode, live => {
-    if (!live) {
-      livePreset = presetMinutes.value
-      if (livePreset) applyPreset(0)
-    } else if (livePreset !== null) applyPreset(livePreset)
+    applyPreset(0)
+    if (live) {
+      historyGeneration++
+      historyLoading.value = false
+    }
   })
 
   watch([loginSource, isLiveMode], ([source, live]) => {
@@ -588,6 +606,7 @@ export function useLogsPage() {
     void refreshSources()
     void refreshRuns()
     sourceTimer = window.setInterval(() => {
+      syncDay()
       if (isLiveMode.value && presetMinutes.value) applyPreset(presetMinutes.value)
       void refreshSources()
       void refreshRuns()

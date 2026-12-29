@@ -96,7 +96,7 @@
       <div
         ref="scroller"
         class="console-lines"
-        :class="{ nowrap: !softWrap, large: logs.length > 500 }"
+        :class="{ nowrap: !softWrap }"
         role="log"
         aria-live="polite"
         @scroll="onScroll"
@@ -108,10 +108,14 @@
         <div
           ref="track"
           class="console-track"
+          :style="{ height: virtualizer.getTotalSize() + 'px' }"
           @click="onTrackClick"
         >
           <div
-            v-for="log in logs"
+            v-for="{ log, item } in visibleLogs"
+            :ref="measureRow"
+            :data-index="item.index"
+            :style="{ top: item.start + 'px' }"
             :key="log.id"
             :data-id="log.id"
             class="log-line"
@@ -138,7 +142,7 @@
                 @click.stop="emit('selectSource', log.source)"
               >({{ sourceLabel(log.source) }})</button>
               <span class="tok-msg">
-                <template v-for="(block, bIndex) in messageBlocks(log.id, log.message)" :key="bIndex">
+                <template v-for="(block, bIndex) in blocksCache(log)" :key="bIndex">
                   <div v-if="block.type === 'json'" class="json-code-card" @click.stop>
                     <div class="json-code-head">
                       <span class="json-code-lang mono">JSON</span>
@@ -262,6 +266,9 @@
         </div>
       </div>
 
+      <LogTimeline v-if="logs.length" :logs="logs" :height="viewportHeight" :max="scrollMax"
+        :offset="scrollOffset" :index="firstVisible" @seek="seek" @release="releaseSeek" />
+
       <!-- Unread floating banner only when scrolled up and new live lines arrive -->
       <AnimatePresence>
         <motion.button
@@ -283,18 +290,17 @@
 
     <!-- Slim IDE-style right console tool rail -->
     <aside class="console-rail" aria-label="控制台快捷操作">
-      <el-tooltip content="快速查找 (Ctrl+F)" placement="left" :show-after="200">
-        <button
-          type="button"
-          class="rail-tool"
-          :class="{ active: findOpen }"
-          :disabled="!logs.length"
-          aria-label="快速查找"
-          @click="openFind"
-        >
-          <MdIcon name="search" />
-        </button>
-      </el-tooltip>
+      <button
+        type="button"
+        class="rail-tool"
+        :class="{ active: findOpen }"
+        :disabled="!logs.length"
+        aria-label="快速查找"
+        aria-keyshortcuts="Control+f Meta+f"
+        @click="openFind"
+      >
+        <MdIcon name="search" />
+      </button>
 
       <span class="rail-sep" aria-hidden="true" />
 
@@ -304,7 +310,7 @@
           class="rail-tool"
           :disabled="!logs.length || !scrolledFromTop"
           aria-label="回到开头"
-          @click="jumpToTop"
+          @click="animateToTop"
         >
           <MdIcon name="arrow_upward" />
         </button>
@@ -368,6 +374,8 @@
 </template>
 
 <script setup lang="ts">
+import { useVirtualizer } from '@tanstack/vue-virtual'
+import LogTimeline from './LogTimeline.vue'
 import { jumpToLogEnd } from '../../../features/logs/scrollEnd'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { AnimatePresence, motion } from 'motion-v'
@@ -424,6 +432,55 @@ const findInput = ref<HTMLInputElement | null>(null)
 const following = ref(true)
 const scrolledFromTop = ref(false)
 const softWrap = ref(true)
+const virtualizer = useVirtualizer(computed(() => {
+  const logs = props.logs
+  return {
+    count: logs.length,
+    getScrollElement: () => scroller.value,
+    estimateSize: () => 24,
+    getItemKey: (index: number) => logs[index]!.id,
+    overscan: 12,
+    anchorTo: 'end' as const
+  }
+}))
+const visibleLogs = computed(() => virtualizer.value.getVirtualItems()
+  .filter(item => item.index < props.logs.length)
+  .map(item => ({ item, log: props.logs[item.index]! })))
+
+function measureRow(element: unknown) {
+  if (element instanceof HTMLElement) virtualizer.value.measureElement(element)
+}
+
+const viewportHeight = ref(0)
+const scrollMax = ref(0)
+const scrollOffset = ref(0)
+const firstVisible = computed(() => virtualizer.value.getVirtualItemForOffset(
+  Math.max(0, scrollOffset.value - 8)
+)?.index ?? 0)
+
+function updateTimeline() {
+  const el = scroller.value
+  if (!el) return
+  viewportHeight.value = el.clientHeight
+  scrollMax.value = Math.max(0, el.scrollHeight - el.clientHeight)
+  scrollOffset.value = el.scrollTop
+}
+const timelineObserver = new ResizeObserver(updateTimeline)
+function seek(ratio: number) {
+  const el = scroller.value
+  if (!el) return
+  stopJumping()
+  following.value = false
+  glide?.cancel()
+  el.scrollTop = ratio * (el.scrollHeight - el.clientHeight)
+  updateTimeline()
+}
+function releaseSeek(ratio: number) {
+  if (ratio <= 0) jumpToTop()
+  else if (ratio >= 1) jumpToBottom()
+  else seek(ratio)
+}
+
 const copied = ref(false)
 const seenId = ref(0)
 const pointerInside = ref(false)
@@ -481,30 +538,26 @@ const activeMatchIndex = ref(0)
 let copiedTimer: ReturnType<typeof window.setTimeout> | undefined
 let copiedLineTimer: ReturnType<typeof window.setTimeout> | undefined
 
-const logById = computed(() => {
-  const map = new Map<number, RuntimeLog>()
-  for (const log of props.logs) map.set(log.id, log)
-  return map
-})
-
 function displayMessage(message: string) {
   return formatLogMessage(message, props.showLogIds)
 }
 
+// Parse structured data only for rows being rendered or explicitly copied.
 const blocksCache = computed(() => {
-  const map = new Map<number, FormattedMessageBlock[]>()
-  for (const log of props.logs) {
-    map.set(log.id, parseStructuredMessageBlocks(displayMessage(log.message)))
+  const showIds = props.showLogIds
+  const cache = new WeakMap<RuntimeLog, FormattedMessageBlock[]>()
+  return (log: RuntimeLog) => {
+    let blocks = cache.get(log)
+    if (!blocks) {
+      blocks = parseStructuredMessageBlocks(formatLogMessage(log.message, showIds))
+      cache.set(log, blocks)
+    }
+    return blocks
   }
-  return map
 })
 
-function messageBlocks(id: number, rawMessage: string) {
-  return blocksCache.value.get(id) ?? [{ type: 'text' as const, text: displayMessage(rawMessage) }]
-}
-
 function formatLineForCopy(log: RuntimeLog) {
-  const blocks = messageBlocks(log.id, log.message)
+  const blocks = blocksCache.value(log)
   const text = blocks.map(block => block.text).join('\n')
   return `[${log.time}] [${levelTokens[log.level]}] (${props.sourceLabel(log.source)}) ${text}`
 }
@@ -560,10 +613,8 @@ function scrollToMatch(logId: number | null) {
   if (logId === null) return
   stopJumping()
   following.value = false
-  nextTick(() => {
-    const row = track.value?.querySelector<HTMLElement>(`[data-id="${logId}"]`)
-    row?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  })
+  const index = props.logs.findIndex(log => log.id === logId)
+  if (index >= 0) virtualizer.value.scrollToIndex(index, { align: 'center' })
 }
 
 function stepMatch(delta: number) {
@@ -641,7 +692,7 @@ function onTrackClick(event: MouseEvent) {
   if (target?.closest('button, a')) return
   const row = target?.closest<HTMLElement>('.log-line')
   if (!row) return
-  const log = logById.value.get(Number(row.dataset.id))
+  const log = props.logs[Number(row.dataset.index)]
   if (!log) return
   copiedTop.value = row.offsetTop + 2
   void copySingleLog(log)
@@ -669,7 +720,7 @@ const unseen = computed(() => {
 
 const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)'
 let glide: Animation | null = null
-let jumping: 'none' | 'top' | 'bottom' = 'none'
+let jumping: 'none' | 'bottom' = 'none'
 
 function markSeen() {
   seenId.value = props.logs.at(-1)?.id ?? 0
@@ -721,6 +772,7 @@ function updateVisibleRange() {
   let lastEl: HTMLElement | null = null
   for (let i = 0; i < rows.length; i += 1) {
     const row = rows[i] as HTMLElement
+    if (!row.dataset.index) continue
     const top = row.offsetTop
     const bottom = top + row.offsetHeight
     if (bottom > viewTop && !firstEl) firstEl = row
@@ -728,8 +780,8 @@ function updateVisibleRange() {
     else break
   }
 
-  const firstLog = firstEl ? logById.value.get(Number(firstEl.dataset.id)) : null
-  const lastLog = lastEl ? logById.value.get(Number(lastEl.dataset.id)) : null
+  const firstLog = firstEl ? props.logs[Number(firstEl.dataset.index)] : null
+  const lastLog = lastEl ? props.logs[Number(lastEl.dataset.index)] : null
   if (!firstLog) return
 
   const startClock = firstLog.time.slice(0, 5)
@@ -753,13 +805,10 @@ function syncScrollFlags() {
   const el = scroller.value
   if (!el) return
   const effectiveHeight = el.scrollHeight - glideOffset()
-  scrolledFromTop.value = el.scrollTop > 16
+  updateTimeline()
+  scrolledFromTop.value = el.scrollTop > 0
   const atBottom = effectiveHeight - el.scrollTop - el.clientHeight < 28
   if (jumping === 'bottom') return
-  if (jumping === 'top') {
-    if (el.scrollTop > 8) return
-    jumping = 'none'
-  }
   following.value = atBottom
   if (following.value) markSeen()
   scheduleVisibleRange()
@@ -770,21 +819,60 @@ function onScroll() {
 }
 
 let cancelEndJump: (() => void) | undefined
+let topFrame = 0
+let topMotion: Animation | undefined
 function stopJumping() {
+  cancelAnimationFrame(topFrame)
+  topMotion?.cancel()
+  topMotion = undefined
+  virtualizer.value.cancelScroll()
   cancelEndJump?.()
   cancelEndJump = undefined
   jumping = 'none'
 }
 
-function scrollToBottom() {
-  scroller.value?.scrollTo({ top: scroller.value.scrollHeight, behavior: 'instant' })
+function animateToTop() {
+  const el = scroller.value
+  if (!el || !el.scrollTop) return
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return jumpToTop()
+  stopJumping()
+  glide?.cancel()
+  following.value = false
+  const distance = el.scrollTop
+  if (distance <= el.clientHeight * 1.5) {
+    const start = performance.now()
+    const duration = Math.min(280, 140 + distance * 0.18)
+    const step = (now: number) => {
+      const progress = Math.max(0, (now - start) / duration)
+      if (progress >= 1) return jumpToTop()
+      el.scrollTop = distance * (1 - progress) ** 3
+      topFrame = requestAnimationFrame(step)
+    }
+    topFrame = requestAnimationFrame(step)
+    return
+  }
+
+  // Bridge distant windows without measuring every intermediate log row.
+  const exit = el.animate([
+    { transform: 'translateY(0)', opacity: 1 },
+    { transform: 'translateY(32px)', opacity: 0 }
+  ], { duration: 100, easing: 'ease-in', fill: 'forwards' })
+  topMotion = exit
+  exit.onfinish = () => {
+    if (topMotion !== exit) return
+    jumpToTop()
+    topMotion = el.animate([
+      { transform: 'translateY(-42px)', opacity: 0 },
+      { transform: 'translateY(0)', opacity: 1 }
+    ], { duration: 230, easing: EASE_OUT })
+  }
 }
 
 function jumpToTop() {
-  stopJumping()
-  following.value = false
-  jumping = 'top'
-  scroller.value?.scrollTo({ top: 0, behavior: 'smooth' })
+  // A native smooth scroll is interrupted by dynamic row height corrections.
+  seek(0)
+  virtualizer.value.scrollToOffset(0, { align: 'start', behavior: 'auto' })
+  syncScrollFlags()
 }
 
 function jumpToBottom() {
@@ -837,44 +925,47 @@ watch([findQuery, findCaseSensitive, findRegex], () => {
 })
 
 watch(() => props.logs.at(-1)?.id, async (latest, previous) => {
-  if (!following.value || !props.isToday) {
-    await nextTick()
-    syncScrollFlags()
-    return
-  }
+  if (!following.value || !props.isToday || latest === undefined) return
   markSeen()
   const anchor = previous === undefined ? null : track.value?.querySelector<HTMLElement>(`[data-id="${previous}"]`)
   const before = anchor?.getBoundingClientRect().top ?? 0
   await nextTick()
-  if (jumping === 'bottom') return
-  scrollToBottom()
-  if (anchor?.isConnected && previous !== undefined && latest !== undefined && latest > previous) {
-    const firstNewId = props.logs.find(log => log.id > previous)?.id ?? latest
+  if (!following.value) return
+  jumpToBottom()
+  if (anchor?.isConnected && previous !== undefined && latest > previous) {
+    const firstNewId = previous + 1
     glideIn(before - anchor.getBoundingClientRect().top, firstNewId)
   }
   syncScrollFlags()
 })
 
-watch(() => props.resetKey, async () => {
+// A new filter or a completed history request always opens at its newest
+// match. Subsequent live appends respect a reader who has scrolled up.
+watch([() => props.resetKey, () => props.loading, () => !!props.logs.length], async () => {
   stopJumping()
-  following.value = props.isToday
+  following.value = true
   copiedLineId.value = null
-  markSeen()
+  if (!props.logs.length || props.loading) return
   await nextTick()
-  if (props.isToday) {
-    scrollToBottom()
-  } else {
-    scroller.value?.scrollTo({ top: 0, behavior: 'auto' })
-  }
-  syncScrollFlags()
+  jumpToBottom()
 }, { immediate: true })
 
+watch([softWrap, () => props.showLogIds], async () => {
+  const pinned = following.value
+  virtualizer.value.measure()
+  await nextTick()
+  if (pinned) jumpToBottom()
+})
+
 onMounted(() => {
+  if (scroller.value) timelineObserver.observe(scroller.value)
+  if (track.value) timelineObserver.observe(track.value)
   window.addEventListener('keydown', onGlobalKeydown)
 })
 
 onBeforeUnmount(() => {
   stopJumping()
+  timelineObserver.disconnect()
   window.removeEventListener('keydown', onGlobalKeydown)
   window.clearTimeout(copiedTimer)
   window.clearTimeout(copiedLineTimer)
@@ -1044,18 +1135,36 @@ onBeforeUnmount(() => {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizelegibility;
   overscroll-behavior: contain;
-  scrollbar-width: thin;
-  scrollbar-color: var(--app-terminal-scrollbar) transparent;
+  overflow-anchor: none;
+  scrollbar-width: none;
+}
+
+.console-lines.nowrap {
+  scrollbar-width: auto;
+}
+
+.console-lines::-webkit-scrollbar {
+  width: 0;
+  height: 8px;
+}
+
+.console-lines::-webkit-scrollbar-thumb {
+  background: var(--app-terminal-scrollbar);
+  border-radius: 99px;
 }
 
 .console-track {
   position: relative;
   display: flex;
   flex-direction: column;
+  flex: none;
 }
 
 /* Hanging-indent 2-column log row: fixed [HH:mm:ss] [LEVEL] gutter | aligned body */
 .log-line {
+  position: absolute;
+  width: 100%;
+  box-sizing: border-box;
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
   column-gap: 6px;
@@ -1248,11 +1357,6 @@ onBeforeUnmount(() => {
 .log-line.is-copied {
   border-left-color: var(--app-terminal-info);
   background: var(--app-terminal-active);
-}
-
-.console-lines.large .log-line {
-  content-visibility: auto;
-  contain-intrinsic-size: auto 24px;
 }
 
 .console-lines.nowrap .log-line {
@@ -1505,12 +1609,36 @@ onBeforeUnmount(() => {
   font-size: 15px;
 }
 
-@media (max-width: 720px) {
+@media (max-width: 960px) {
   .console-shell {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr);
   }
 
+  .console-rail {
+    grid-row: 1;
+    flex-direction: row;
+    justify-content: space-around;
+    gap: 2px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--app-terminal-border);
+    border-left: 0;
+  }
+
+  .rail-sep {
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+  }
+
+  .rail-tool {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 720px) {
   .find-overlay {
     top: 8px;
     right: 8px;
@@ -1534,7 +1662,7 @@ onBeforeUnmount(() => {
     grid-template-columns: minmax(0, 1fr);
     row-gap: 2px;
     padding: 6px 12px;
-    border-bottom: 1px solid color-mix(in srgb, var(--app-terminal-border) 45%, transparent);
+    border-bottom: 1px solid var(--app-terminal-border);
   }
 
   .log-gutter {
@@ -1550,27 +1678,6 @@ onBeforeUnmount(() => {
   .tok-level {
     min-width: 0;
     margin-right: 0;
-  }
-
-  .console-rail {
-    flex-direction: row;
-    justify-content: space-around;
-    gap: 2px;
-    padding: 6px 8px;
-    border-top: 1px solid var(--app-terminal-border);
-    border-left: 0;
-  }
-
-  .rail-sep {
-    width: 1px;
-    height: 18px;
-    margin: 0 2px;
-  }
-
-  .rail-tool {
-    width: 34px;
-    height: 34px;
-    font-size: 17px;
   }
 
   .console-lines.nowrap .log-line {

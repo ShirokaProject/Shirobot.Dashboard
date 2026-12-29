@@ -92,40 +92,31 @@
 
 @media (max-width: 960px) {
   .logs-page {
-    height: auto;
+    height: 100%;
+    min-height: 0;
     flex-direction: column;
+    overflow: hidden;
   }
 
-  .logs-side-slot,
-  .logs-side-slot.mode-expanded,
-  .logs-side-slot.mode-rail {
-    width: 100%;
-    height: auto;
-  }
-
+  .logs-side-slot.mode-rail,
   .logs-side-slot.mode-hidden {
     display: none;
   }
 
-  .side-layer {
-    position: relative;
+  .logs-side-slot.mode-expanded {
+    width: 100%;
     height: auto;
-    display: none;
+    max-height: 40%;
+    overflow-y: auto;
   }
 
   .side-layer.active {
-    display: block;
+    position: relative;
+    height: auto;
   }
 
-  .stream {
-    height: 74vh;
-  }
-}
-
-@media (max-width: 599px) {
-  .stream {
-    height: min(74dvh, calc(100dvh - 196px));
-    min-height: 380px;
+  .side-layer:not(.active) {
+    display: none;
   }
 }
 

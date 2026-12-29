@@ -67,13 +67,16 @@
           class="arc-btn secondary"
           @click="emit('selectToday')"
         >
-          {{ isCurrentRun ? '回到今日' : '回到当前运行' }}
+          回到今日
         </button>
 
-        <div class="header-time-control" role="group" aria-label="时间范围筛选（24 小时制）">
+        <div class="header-time-control" role="group" aria-label="时间范围筛选（24 小时制）"
+          @mousedown.capture="guardTimePicker" @click.capture="guardTimePicker"
+          @touchstart.capture.passive="guardTimePicker" @keydown.capture="onTimeKey">
           <span class="header-time-badge mono" title="24 小时制 (00:00 – 23:59)">24h</span>
           <el-time-picker
             v-model="rangeModel"
+            :automatic-dropdown="false"
             is-range
             class="header-time-range"
             :class="{ 'is-invalid': isRangeInvalid, 'has-value': hasTimeFilter }"
@@ -157,6 +160,24 @@ const emit = defineEmits<{
 const showStateChip = computed(() => !props.isToday || props.streamState !== 'live')
 const hasTimeFilter = computed(() => Boolean(props.timeStart || props.timeEnd))
 const isRangeInvalid = computed(() => Boolean(props.timeStart && props.timeEnd && props.timeStart > props.timeEnd))
+
+// Element Plus opens on pointer events independently of automatic-dropdown.
+function guardTimePicker(event: Event) {
+  if (event.target instanceof Element && !event.target.closest('.el-range__icon')) {
+    event.stopPropagation()
+  }
+}
+
+function onTimeKey(event: KeyboardEvent) {
+  if (!(event.target instanceof HTMLInputElement)) return
+  if (event.key === 'ArrowDown' || event.key === 'Enter') {
+    event.stopPropagation()
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      event.target.blur()
+    }
+  }
+}
 
 const rangeModel = computed<[string, string] | null>({
   get(): [string, string] | null {
@@ -426,6 +447,7 @@ const statusChipClass = computed(() => {
 }
 
 :deep(.header-time-range .el-range__icon) {
+  cursor: pointer;
   margin-right: 4px;
   color: var(--app-text-muted);
   font-size: 14px;

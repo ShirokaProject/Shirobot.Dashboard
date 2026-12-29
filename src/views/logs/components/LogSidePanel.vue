@@ -94,6 +94,7 @@
           :selected-date="selectedDate"
           :today-date="todayDate"
           :viewing-whole-day="viewingWholeDay"
+          @select-whole-day="emit('selectWholeDay', $event)"
           @select-run="emit('selectRun', $event)"
           @delete-run="emit('deleteRun', $event)"
           @refresh="emit('refreshRuns')"
@@ -183,6 +184,7 @@ const emit = defineEmits<{
   'update:activeTab': [tab: LogPanelTab]
   'update:activeSource': [source: string]
   selectRun: [runId: string]
+  selectWholeDay: [date: string]
   deleteRun: [run: LogRunInfo]
   refreshRuns: []
   'update:activeLevel': [level: LevelFilter]

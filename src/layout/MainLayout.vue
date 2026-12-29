@@ -1,5 +1,5 @@
 <template>
-  <div class="md3-app-shell" :class="{ entering }">
+  <div class="md3-app-shell" :class="{ entering, 'logs-active': route.name === 'Logs' }">
     <AppDrawer />
 
     <section class="md3-main-area">
@@ -295,6 +295,37 @@ function routeTransitionKey(viewRoute: RouteLocationNormalizedLoaded) {
     justify-content: center;
     gap: 2px;
     font-size: 11px;
+  }
+}
+
+/* Keep the header and bottom navigation outside the log scroller. */
+@media (max-width: 960px) {
+  :global(#app:has(.md3-app-shell.logs-active)) {
+    min-height: 0;
+  }
+
+  .md3-app-shell.logs-active {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .logs-active .md3-main-area,
+  .logs-active .md3-content-area {
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .logs-active .md3-content-frame {
+    height: 100%;
+    min-height: 0;
+  }
+}
+
+@media (max-width: 599px) {
+  .logs-active .md3-content-area {
+    padding-block: var(--md-space-1) 0;
   }
 }
 </style>

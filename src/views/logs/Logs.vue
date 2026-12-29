@@ -32,6 +32,7 @@
           :terminal-theme="dashboardPrefs.logTerminalTheme"
           @update:active-source="activeSource = $event"
           @select-run="selectRun"
+          @select-whole-day="selectWholeDay"
           @delete-run="deleteRun"
           @refresh-runs="refreshRuns"
           @update:active-level="activeLevel = $event"
@@ -164,6 +165,7 @@ const {
   filteredLogs,
   levelCounts,
   selectRun,
+  selectWholeDay,
   selectToday,
   deleteRun,
   clearTimeRange,

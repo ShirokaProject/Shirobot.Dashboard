@@ -10,8 +10,11 @@ test('login history does not restart or truncate the current run on return to Sy
   const connections = []
   const original = { sessionStorage: globalThis.sessionStorage, window: globalThis.window, EventSource: globalThis.EventSource, fetch: globalThis.fetch }
   globalThis.sessionStorage = { getItem: () => JSON.stringify({ mode: "api", token: "test", baseUrl: "https://example.org" }) }
-  globalThis.window = { location: { origin: 'https://example.org' }, setInterval: () => 0, clearInterval }
-  globalThis.fetch = async url => Response.json(String(url).endsWith('/sources')
+  let tick
+  globalThis.window = { location: { origin: 'https://example.org' }, setInterval: fn => { tick = fn; return 0 }, clearInterval }
+  globalThis.fetch = async url => String(url).includes('/runtime/logs?')
+    ? Response.json({ logs: [{ id: 1, time: '23:59:59', source: 'system', level: 'INFO', message: 'archived' }] })
+    : Response.json(String(url).endsWith('/sources')
     ? [{ source: 'login', kind: 'login', plugin_name: 'API 登录' }] : [])
   globalThis.EventSource = class {
     constructor(url) { this.url = url; connections.push(this) }
@@ -28,8 +31,15 @@ test('login history does not restart or truncate the current run on return to Sy
   app.mount({})
   t.after(() => { app.unmount(); Object.assign(globalThis, original) })
   await new Promise(resolve => setImmediate(resolve))
-  assert.equal(page.presetMinutes.value, 15)
-  assert.ok(page.timeStart.value && page.timeEnd.value)
+  assert.equal(page.presetMinutes.value, 0)
+  assert.equal(page.timeStart.value, '')
+  assert.equal(page.timeEnd.value, '')
+  assert.equal(new URL(connections[0].url).searchParams.get('scope'), 'all')
+  connections[0].onmessage({ data: JSON.stringify({ type: 'history', data: [
+    { source: 'system', time: '2000-01-01 23:59:59', level: 'info', message: 'old' },
+    { source: 'system', time: page.todayDate.value + ' 00:00:01', level: 'info', message: 'today' }
+  ] }) })
+  assert.deepEqual(page.filteredLogs.value.map(log => log.message), ['today'])
   connections[0].history('system', 2396)
   page.activeSource.value = 'login'
   await nextTick()
@@ -46,4 +56,20 @@ test('login history does not restart or truncate the current run on return to Sy
   assert.equal(page.presetMinutes.value, 0)
   assert.equal(page.timeStart.value, '')
   assert.equal(page.timeEnd.value, '')
+
+  const previousDay = page.todayDate.value
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() + 86400000 })
+  tick()
+  await nextTick()
+  assert.notEqual(page.todayDate.value, previousDay)
+  assert.equal(page.selectedDate.value, page.todayDate.value)
+  assert.equal(page.filteredLogs.value.length, 0)
+  connections[0].history('system', 1)
+  assert.equal(page.filteredLogs.value.length, 1)
+  page.selectWholeDay(previousDay)
+  await new Promise(resolve => setImmediate(resolve))
+  assert.equal(page.filteredLogs.value[0]?.message, 'archived')
+  page.selectToday()
+  await nextTick()
+  assert.equal(page.filteredLogs.value[0]?.message, 'test')
 })
