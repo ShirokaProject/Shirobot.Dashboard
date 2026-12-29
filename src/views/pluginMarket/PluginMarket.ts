@@ -4,7 +4,7 @@ import { apiRequest } from '../../api/core/http'
 import { contractAbiRejection, formatContractCompatibility } from '../../features/plugins/formatCompatibility'
 import { matchesPluginCategory, nativeInfo, pluginCategories, pluginScope } from '../../features/plugins/marketCatalog'
 import { offerRestartForStagedUpdate } from '../../features/hostPower/pendingRestart'
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { getSessionBaseUrl } from '../../auth/session'
 import { dashboardMarketplace } from '../../features/plugins/dashboardMarketplace'
 import { ElMessageBox } from 'element-plus'
@@ -186,19 +186,39 @@ export function usePluginMarketPage(options: { onInstalled?: () => void } = {}) 
     })
   })
 
+  let generation = 0
+  function syncNativeRefresh() {
+    if (!activeSource.value.url) void loadMarketplacePlugins()
+  }
+  onMounted(() => window.addEventListener('shirobot-market-ready', syncNativeRefresh))
+  onUnmounted(() => {
+    generation++
+    window.removeEventListener('shirobot-market-ready', syncNativeRefresh)
+  })
+
   async function loadMarketplacePlugins(forceRefresh = false) {
+    const request = ++generation
+    const source = activeSource.value.url
     if (forceRefresh) refreshing.value = true
     loading.value = true
     loadError.value = ''
     try {
-      const response = await getPluginMarketPlugins(forceRefresh, activeSource.value.url)
+      const response = await getPluginMarketPlugins(forceRefresh, source).catch(async error => {
+        if (forceRefresh || market.value || error?.status !== 503) throw error
+        await new Promise(resolve => setTimeout(resolve, 1200))
+        if (request !== generation || source !== activeSource.value.url) throw error
+        return getPluginMarketPlugins(true, source)
+      })
+      if (request !== generation || source !== activeSource.value.url) return
       applyMarketplace(response)
     } catch (error) {
-      if (!market.value) market.value = null
+      if (request !== generation || source !== activeSource.value.url) return
       loadError.value = getApiErrorMessage(error, '插件市场加载失败')
     } finally {
-      loading.value = false
-      refreshing.value = false
+      if (request === generation) {
+        loading.value = false
+        refreshing.value = false
+      }
     }
   }
 

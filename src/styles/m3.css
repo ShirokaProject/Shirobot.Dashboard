@@ -3,6 +3,14 @@
  * buttons and the connected button group. Color and shape roles live in src/theme/.
  */
 
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  overscroll-behavior: none;
+}
+
 .mono {
   font-family: var(--font-mono);
 }

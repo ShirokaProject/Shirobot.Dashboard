@@ -26,6 +26,11 @@ let showTimer: number | undefined
 let hideTimer: number | undefined
 
 onMounted(() => {
+  // Embedded Android APK host manages the local session token itself.
+  if (typeof navigator !== 'undefined' && navigator.userAgent.includes('ShiroBotAndroid/')) {
+    consumeRememberOffer()
+    return
+  }
   const id = consumeRememberOffer()
   if (!id) return
   // Let the entrance animation finish first

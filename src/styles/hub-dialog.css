@@ -329,6 +329,17 @@
 }
 
 @media (max-width: 820px) {
+  .el-overlay-dialog {
+    padding: 12px 0;
+    box-sizing: border-box;
+  }
+
+  .hub-detail-dialog.el-dialog {
+    margin: auto !important;
+    align-self: center;
+    max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
+  }
+
   .hub-detail-dialog .dialog-split-grid {
     grid-template-columns: minmax(0, 1fr);
     height: auto;
@@ -349,29 +360,78 @@
   }
 
   .hub-detail-dialog .dialog-shell {
+    height: auto;
     max-height: calc(100dvh - 24px - env(safe-area-inset-bottom, 0px));
   }
 
   .hub-detail-dialog .dialog-split-grid,
-  .hub-detail-dialog .dialog-single-body,
-  .hub-detail-dialog .dialog-config-body {
+  .hub-detail-dialog .dialog-single-body {
     height: auto;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .hub-detail-dialog .dialog-config-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: none;
+    overflow: hidden;
+  }
+
+  .hub-detail-dialog .inline-cfg,
+  .hub-detail-dialog .inline-cfg.has-sidebar {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-height: 0;
+    height: auto;
+    max-height: 100%;
+    overflow: hidden;
+  }
+
+  .hub-detail-dialog .inline-cfg-side {
+    flex: 0 0 auto;
+  }
+
+  .hub-detail-dialog .inline-cfg-main {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .hub-detail-dialog .inline-cfg-body,
+  .hub-detail-dialog .inline-cfg-raw {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hub-detail-dialog .inline-cfg-foot {
+    flex: 0 0 auto;
   }
 }
 
 @media (max-width: 680px) {
   .hub-detail-dialog.el-dialog {
-    width: calc(100vw - 12px) !important;
-    max-width: calc(100vw - 12px) !important;
-    margin: 12px auto calc(12px + env(safe-area-inset-bottom, 0px)) !important;
+    width: calc(100vw - 16px) !important;
+    max-width: calc(100vw - 16px) !important;
+    margin: auto !important;
+    align-self: center;
     border-radius: var(--md-sys-shape-corner-extra-large) !important;
   }
 
   .hub-detail-dialog .dialog-header {
+    flex-wrap: wrap;
     gap: var(--md-space-2);
     padding: var(--md-space-3) var(--md-space-4);
+  }
+
+  .hub-detail-dialog .dialog-head-info {
+    flex: 1 1 170px;
   }
 
   .hub-detail-dialog .dialog-head-icon {
@@ -386,6 +446,7 @@
   }
 
   .hub-detail-dialog .dialog-head-actions {
+    margin-left: auto;
     gap: var(--md-space-2);
   }
 
